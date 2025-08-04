@@ -1,0 +1,47 @@
+<script>
+  let currentIndex = 0;
+  const images = document.querySelector('.carousel-images');
+
+  function updateCarousel() {
+    // 更新圖片位置
+    images.style.transform = `translateX(-${currentIndex * 100}%)`;
+    // 重新查詢所有指示燈
+    const indicators = document.querySelectorAll('.indicator');
+    indicators.forEach((indicator, index) => {
+      if (index === currentIndex) {
+        indicator.classList.add('active');
+      } else {
+        indicator.classList.remove('active');
+      }
+    });
+  }
+
+  function prevImage() {
+    const indicators = document.querySelectorAll('.indicator');
+    currentIndex = (currentIndex - 1 + indicators.length) % indicators.length;
+    updateCarousel();
+  }
+
+  function nextImage() {
+    const indicators = document.querySelectorAll('.indicator');
+    currentIndex = (currentIndex + 1) % indicators.length;
+    updateCarousel();
+  }
+
+  function logout() {
+    localStorage.removeItem("userName");
+    localStorage.removeItem("userEmail");
+    window.location.href = "<?= ScriptApp.getService().getUrl(); ?>?v=login";
+  }
+
+  // 動態生成指示燈
+  const carouselImages = document.querySelectorAll('.carousel-images img');
+  const indicatorsContainer = document.getElementById('indicators');
+  indicatorsContainer.innerHTML = '';
+  carouselImages.forEach((img, index) => {
+    const indicator = document.createElement('div');
+    indicator.classList.add('indicator');
+    if (index === 0) indicator.classList.add('active');
+    indicatorsContainer.appendChild(indicator);
+  });
+</script>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base taret="_top">
+    <meta charset="UTF-8">
+    <title>Profile</title>
+    <?!= include("navbar-css"); ?>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f5f5f5;
+        padding-top: 60px; /* 預留導覽欄高度 */
+        margin: 0;
+      }
+      .profile-container {
+        max-width: 600px;
+        margin: 20px auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      }
+      .profile-header {
+        font-size: 24px;
+        margin-bottom: 20px;
+        text-align: center;
+      }
+      .profile-info {
+        margin-bottom: 20px;
+        font-size: 18px;
+      }
+      .profile-info span {
+        font-weight: bold;
+      }
+      .qr-code {
+        text-align: center;
+      }
+      .qr-code img {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+      }
+      /* 申請成為攝影師區塊 */
+      #photographerApplication {
+        display: none; /* 預設隱藏 */
+        margin-top: 30px;
+        padding: 15px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+      }
+      #photographerApplication h3 {
+        margin-top: 0;
+      }
+      #photographerApplication label {
+        display: block;
+        margin-bottom: 10px;
+      }
+      #photographerApplication input,
+      #photographerApplication textarea {
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 5px;
+        padding: 8px;
+        font-size: 14px;
+      }
+      #photographerApplication button {
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+    </style>
+    <?!= include("botbar-css"); ?>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+
+    <div class="profile-container">
+      <div class="profile-header">Profile</div>
+      <div class="profile-info">
+        <p>Your Invite Code: <span id="inviteCodeDisplay"></span></p>
+        <p>Share your QR Code below so that others can register with your invite code automatically filled in.</p>
+        <p>Your Free Quota: <span id="freeQuotaDisplay"></span> photos</p>
+      </div>
+      <div class="qr-code">
+        <img id="qrCodeImage" src="" alt="QR Code">
+      </div>
+
+      <!-- 申請成為攝影師的區域（預設隱藏） -->
+      <div id="photographerApplication">
+        <h3>Apply to become a photographer.</h3>
+        <label>
+          Public photographer name:
+          <input type="text" id="photographerName" placeholder="Please enter the photographer name you wish to make public." />
+          <span id="photographerNameError" style="color: red; display: none;">Only English letters and numbers are allowed.</span>
+        </label>
+        <label>
+          Self-introduction:
+          <textarea id="photographerIntro" rows="4" placeholder="Please provide a brief introduction about yourself."></textarea>
+        </label>
+        <button id="applyPhotographerBtn" onclick="applyPhotographer()">Submit application.</button>
+      </div>
+    </div>
+    <?!= include("botbar"); ?>
+
+    <script>
+      // 從 localStorage 讀取基本資訊
+      var inviteCode = localStorage.getItem("inviteCode") || "No Invite Code";
+      var baseUrl = localStorage.getItem("baseUrl") || "https://yourdomain.com"; // 若未設定，請替換成預設域名
+      document.getElementById("inviteCodeDisplay").textContent = inviteCode;
+
+      // 產生 QR Code 的 URL，將導向註冊頁面，並自動填入 invitedBy 參數
+      var registrationUrl = baseUrl + "?v=register&invitedBy=" + encodeURIComponent(inviteCode);
+      var qrCodeUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(registrationUrl);
+      document.getElementById("qrCodeImage").src = qrCodeUrl;
+
+      // 取得用戶 email
+      var userEmail = localStorage.getItem("userEmail");
+      var userName = localStorage.getItem("userName");
+
+      // 每次進入頁面都重新從後端取得最新的 free_quota
+      if (userEmail) {
+        google.script.run.withSuccessHandler(function(freeQuotaFromServer) {
+          var freeQuota = freeQuotaFromServer;
+          document.getElementById("freeQuotaDisplay").textContent = freeQuota;
+          // 更新 localStorage
+          localStorage.setItem("freeQuota", freeQuota);
+        }).getUserFreeQuota(userEmail);
+      }
+
+      // 檢查 isPhotographer 狀態，若為 "False"，顯示申請區域
+      var isPhotographer = localStorage.getItem("isPhotographer");
+      if (isPhotographer === 'false') {
+        document.getElementById("photographerApplication").style.display = "block";
+      }
+
+      // 點擊申請攝影師的按鈕後，呼叫後端函數更新資料
+      function applyPhotographer() {
+        var photographerName = document.getElementById("photographerName").value.trim();
+        var photographerIntro = document.getElementById("photographerIntro").value.trim();
+
+        if (!photographerName) {
+          alert("Please enter a public photographer name.");
+          return;
+        }
+
+        if (!photographerIntro) {
+          alert("Please enter a self-introduction.");
+          return;
+        }
+
+        if (!userEmail) {
+          alert("Please enter a self-introduction. User email not found, please log in again.");
+          return;
+        }
+
+        // 呼叫後端函式，更新用戶資料（如：用戶表中新增攝影師名稱、自我介紹，並將 isPhotographer 設為 True）
+        google.script.run.withSuccessHandler(function(response) {
+          // 後端回傳成功後，可在此進行前端更新
+          alert("Application successful! A response will be sent to your inbox within 3-5 business days.");
+          // 隱藏申請區塊
+          document.getElementById("photographerApplication").style.display = "none";
+          localStorage.setItem("isPhotographer", "pending");
+        }).withFailureHandler(function(err) {
+          alert("Application failed. Please try again later. Error message: " + err.message);
+        }).applyForPhotographer(userName, userEmail, photographerName, photographerIntro);
+      }
+
+      document.getElementById("photographerName").addEventListener("input", function(){
+        var inputValue = this.value;
+        var errorSpan = document.getElementById("photographerNameError");
+        var applyButton = document.getElementById("applyPhotographerBtn");
+        // 如果輸入值為空，顯示錯誤訊息並禁用按鈕
+        if (inputValue === "") {
+          errorSpan.style.display = "none";  // 空值時也不顯示錯誤提示
+          applyButton.disabled = true;
+          return;
+        }
+        // 檢查輸入值是否僅包含英文字母與數字
+        if (/^[A-Za-z0-9]+$/.test(inputValue)) {
+          errorSpan.style.display = "none";
+          applyButton.disabled = false;
+        } else {
+          errorSpan.style.display = "block";
+          applyButton.disabled = true;
+        }
+      });
+
+    </script>
+
+  </body>
+</html>

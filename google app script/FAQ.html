@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FAQ - Guidance</title>
+  <?!= include("navbar-css"); ?>
+  <?!= include("botbar-css"); ?>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f9f9f9;
+      color: #333;
+      margin-top: 60px;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 40px auto;
+      background: #fff;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      border-radius: 5px;
+    }
+    h1 {
+      text-align: center;
+    }
+    .faq-item {
+      border-bottom: 1px solid #ddd;
+      padding: 15px 0;
+      cursor: pointer;
+    }
+    .faq-item:last-child {
+      border-bottom: none;
+    }
+    .faq-question {
+      font-weight: bold;
+      position: relative;
+      padding-right: 20px;
+    }
+    .faq-question::after {
+      content: "+"; /* Collapsed state: plus sign */
+      position: absolute;
+      right: 0;
+      transition: transform 0.3s, content 0.3s;
+    }
+    .faq-item.active .faq-question::after {
+      content: "–"; /* Expanded state: minus sign */
+    }
+    .faq-answer {
+      display: none;
+      margin-top: 10px;
+      padding-left: 15px;
+      line-height: 1.6;
+    }
+    a.pdf-link {
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    a.pdf-link:hover {
+      text-decoration: underline;
+    }
+    .contact {
+      margin-top: 30px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .contact a {
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .contact a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <?!= include("navbar"); ?>
+  <div class="container">
+    <h1>FAQ</h1>
+    
+    <!-- 固定寫死的第一個 FAQ 項目 -->
+    <div class="faq-item">
+      <div class="faq-question">How can I obtain high-definition, watermark-free photos?</div>
+      <div class="faq-answer">
+        After placing an order and completing payment, you will receive high-definition, watermark-free photos.
+        <br>
+        <a href="https://theprojectbucket.s3-ap-southeast-2.amazonaws.com/Guidance_ppt.pdf" target="_blank" rel="noopener noreferrer" class="pdf-link">
+          Detailed process, click here
+        </a>
+      </div>
+    </div>
+
+    <!-- 從 sheet 讀取的 FAQ 項目 (從陣列第二筆開始) -->
+    <? for (var i = 0; i < faqData.length; i++) { ?>
+      <div class="faq-item">
+        <div class="faq-question"><?= faqData[i].question ?></div>
+        <div class="faq-answer">
+          <?= faqData[i].answer ?>
+          <? if (faqData[i].files.length > 0) { ?>
+            <? for (var j = 0; j < faqData[i].files.length; j++) { ?>
+              <br>
+              <a href="<?= faqData[i].files[j] ?>" target="_blank" rel="noopener noreferrer" class="pdf-link">
+                <?= faqData[i].fileNames[j] ?>
+              </a>
+            <? } ?>
+          <? } ?>
+        </div>
+      </div>
+    <? } ?>
+
+    <!-- Contact Info -->
+    <div class="contact">
+      If you have any other questions, please feel free to email us at 
+      <a href="mailto:peaksnap.info@gmail.com">peaksnap.info@gmail.com</a>.
+    </div>
+  </div>
+  <?!= include("botbar"); ?>
+  <script>
+    // 為每個 FAQ 項目加入點擊事件以切換答案的顯示
+    document.querySelectorAll('.faq-item').forEach(item => {
+      item.addEventListener('click', () => {
+        item.classList.toggle('active');
+        const answer = item.querySelector('.faq-answer');
+        answer.style.display = (answer.style.display === 'block') ? 'none' : 'block';
+      });
+    });
+  </script>
+</body>
+</html>

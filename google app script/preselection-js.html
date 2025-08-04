@@ -1,0 +1,595 @@
+<script>
+// ===================================================
+// 1. 全局變數與設定
+// ===================================================
+let selectedDate = localStorage.getItem('dateInput') || '';
+let selectedLocation = localStorage.getItem('locationSelect') || '';
+
+const limit = 10;
+let currentOffset = 0;
+let allPhotoData = [];
+let isLoading = false;
+
+// 用來儲存日曆各日期查詢的詳細資料，格式：
+// { "YYYY-MM-DD": [ { location: "地點A", photo_num: 3, date: "YYYY-MM-DD", ... }, ... ] }
+let calendarPhotoData = {};
+
+// 用來儲存地點頁面查詢的資料（以地點名稱作 key），避免重複請求
+let locationPhotoCache = {};
+
+// currentSelectedLocation：記錄目前選中的地點
+// locationPhotoCache：存放從後端請求到的各地點資料
+// locationLoadingState：記錄每個地點是否正在載入中
+let currentSelectedLocation = "";
+let locationLoadingState = {};
+
+// 取得目前日期
+let now = new Date();
+// 新增全域變數來記錄目前顯示的年與月
+let currentYear = now.getFullYear();
+let currentMonth = now.getMonth(); // 0 表示 1 月
+
+// ===================================================
+// 2. DOM 元素選取
+// ===================================================
+const calendarPage = document.getElementById("calendar-page"); 
+const locationPage = document.getElementById("location-page");
+const calendarPageBtn = document.getElementById("calendar-page-btn");
+const locationPageBtn = document.getElementById("location-page-btn");
+const datesWrap = document.getElementById("dates-wrap");
+const yearInput = document.getElementById("yearInput");
+const monthSelect = document.getElementById("monthSelect");
+const updateButton = document.getElementById("update-calendar");
+const displayedYearMonth = document.getElementById("displayed-year-month");
+const selectedDateDisplay = document.getElementById("selected-date");
+const selectedLocationDisplay = document.getElementById("selected-location");
+const dateDetailsContainer = document.getElementById("date-details");
+
+
+// ===================================================
+// 3. 初始化與事件綁定
+// ===================================================
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById('calendar-page-btn').classList.add('active');
+  document.getElementById('location-page-btn').classList.remove('active');
+  // 恢復上次選擇
+  if (selectedDate && selectedDateDisplay) {
+    selectedDateDisplay.textContent = selectedDate;
+  }
+  if (selectedLocation && selectedLocationDisplay) {
+    selectedLocationDisplay.textContent = selectedLocation;
+  }
+
+  const yearInput = document.getElementById("yearInput");
+  const monthSelect = document.getElementById("monthSelect");
+  yearInput.value = currentYear;
+  monthSelect.value = currentMonth;
+  
+  bindEventListeners();
+  generateCalendar(currentYear, currentMonth); // 預設生成 2025 年 1 月日曆
+  updateLocationLastUpdateDates();
+});
+
+function bindEventListeners() {
+  // 頁面切換按鈕
+  if (calendarPageBtn) {
+    calendarPageBtn.addEventListener("click", () => showPage("calendar"));    
+  }
+  if (locationPageBtn) {
+    locationPageBtn.addEventListener("click", () => showPage("location"));
+  }
+  
+  // 更新日曆按鈕：根據使用者輸入的年份與月份生成日曆
+  if (updateButton) {
+    updateButton.addEventListener("click", () => {
+      const year  = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      generateCalendar(year, month);
+      if (displayedYearMonth) {
+        displayedYearMonth.textContent = `${year} 年 ${month + 1} 月`;
+      }
+    });
+  }
+  
+  // 為所有地點項綁定點擊事件（地點頁面 HTML 內已建立 .location-item）
+  document.querySelectorAll(".location-item").forEach((item) => {
+    item.addEventListener("click", handleLocationItemClick);
+  });
+  
+  // 為地點詳情區域綁定滾動事件（無限加載）
+  const locationDetail = document.getElementById("location-detail");
+  if (locationDetail) {
+    locationDetail.addEventListener("scroll", function () {
+      if (this.scrollTop + this.clientHeight >= this.scrollHeight - 20) {
+        loadMorePhotos();
+      }
+    });
+  }
+}
+
+// 月曆頁面的刷新按鈕事件
+document.getElementById("refreshCalendarBtn").addEventListener("click", function() {
+  // 清除月曆快取（例如 calendarPhotoDataCache 相關的資料）
+  localStorage.removeItem("calendarPhotoDataCache");
+  calendarPhotoData = {};
+  // 重新生成月曆（根據目前年份與月份）
+  const year  = parseInt(yearInput.value, 10);
+  const month = parseInt(monthSelect.value, 10);
+  generateCalendar(year, month);
+});
+
+// 地點頁面的刷新按鈕事件
+document.getElementById("refreshLocationBtn").addEventListener("click", function() {
+  // 清除地點快取
+  localStorage.removeItem("locationPhotoCache");
+  locationPhotoCache = {};
+  // 如果有選取某地點，手動觸發一次點擊處理以重新請求最新資訊
+  const selectedLocationItem = document.querySelector(".location-item.selected");
+  if (selectedLocationItem) {
+    selectedLocationItem.click();
+  }
+});
+
+
+// ===================================================
+// 4. 頁面切換
+// ===================================================
+function showPage(page) {
+  if (page === "calendar") {
+    document.getElementById('calendar-page-btn').classList.add('active');
+    document.getElementById('location-page-btn').classList.remove('active');
+    calendarPage.style.display = "block";
+    locationPage.style.display = "none";
+  } else if (page === "location") {
+    document.getElementById('location-page-btn').classList.add('active');
+    document.getElementById('calendar-page-btn').classList.remove('active');
+    calendarPage.style.display = "none";
+    locationPage.style.display = "block";
+    // 如有需要，可在此處更新地點頁面中的其他資訊
+  }
+}
+
+// ===================================================
+// 5. 日曆功能
+// ===================================================
+
+// 更新標題顯示
+function updateCalendarFromInputs() {
+  const yearInput = document.getElementById("yearInput");
+  const monthSelect = document.getElementById("monthSelect");
+  currentYear = parseInt(yearInput.value, 10);
+  currentMonth = parseInt(monthSelect.value, 10);
+  generateCalendar(currentYear, currentMonth);
+}
+
+// 左邊上一月按鈕
+document.getElementById("prevMonthBtn").addEventListener("click", function() {
+  currentMonth--;
+  if (currentMonth < 0) {
+    currentMonth = 11;
+    currentYear--;
+  }
+  document.getElementById("yearInput").value = currentYear;
+  document.getElementById("monthSelect").value = currentMonth;
+  generateCalendar(currentYear, currentMonth);
+});
+
+// 右邊下一月按鈕
+document.getElementById("nextMonthBtn").addEventListener("click", function() {
+  currentMonth++;
+  if (currentMonth > 11) {
+    currentMonth = 0;
+    currentYear++;
+  }
+  document.getElementById("yearInput").value = currentYear;
+  document.getElementById("monthSelect").value = currentMonth;
+  generateCalendar(currentYear, currentMonth);
+});
+
+// 當年份或月份改變時，更新日曆
+document.getElementById("yearInput").addEventListener("change", updateCalendarFromInputs);
+document.getElementById("monthSelect").addEventListener("change", updateCalendarFromInputs);
+
+// 初始生成日曆
+generateCalendar(currentYear, currentMonth);
+
+function generateCalendar(year, month) {
+  datesWrap.innerHTML = "";
+  
+  const firstDayOfMonth = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  
+  // 插入空白格（若第一天不是星期日）
+  for (let i = 0; i < firstDayOfMonth; i++) {
+    const blankCell = document.createElement("div");
+    blankCell.className = "col";
+    datesWrap.appendChild(blankCell);
+  }
+  
+  // 為每一天建立日曆單元格
+  for (let date = 1; date <= daysInMonth; date++) {
+    const dateCell = document.createElement("div");
+    dateCell.className = "col date-cell";
+    const paddedMonth = String(month + 1).padStart(2, "0");
+    const paddedDate  = String(date).padStart(2, "0");
+    const formattedDate = `${year}-${paddedMonth}-${paddedDate}`;
+    dateCell.setAttribute("data-date", formattedDate);
+    
+    // 日期數字
+    const dateText = document.createElement("span");
+    dateText.textContent = date;
+    dateText.style.fontWeight = "bold";
+    dateCell.appendChild(dateText);
+    
+    // 照片數量區（初始顯示「加載中...」）
+    const photoCountText = document.createElement("div");
+    photoCountText.className = "photo-count";
+    photoCountText.textContent = "Loading...";
+    dateCell.appendChild(photoCountText);
+    
+    // 點選日曆單元格
+    dateCell.addEventListener("click", () => toggleDateSelection(dateCell));
+    datesWrap.appendChild(dateCell);
+    
+    // 查詢該日的照片數量資料並更新顯示
+    updatePhotoCountForDate(formattedDate, photoCountText);
+  }
+}
+
+function updatePhotoCountForDate(date, photoCountElement, retryCount) {
+  retryCount = retryCount || 0;
+  
+  const cachedCalendarData = loadCache("calendarPhotoDataCache");
+  if (cachedCalendarData) {
+    calendarPhotoData = cachedCalendarData;
+  } else {
+    calendarPhotoData = {};
+  }
+  
+  if (calendarPhotoData.hasOwnProperty(date)) {
+    const data = calendarPhotoData[date];
+    const totalPhotos = data.reduce((sum, entry) => sum + entry.photo_num, 0);
+    photoCountElement.textContent = `${totalPhotos} photos`;
+    return;
+  }
+  
+  photoCountElement.textContent = "Loading...";
+  
+  google.script.run
+    .withSuccessHandler((data) => {
+      calendarPhotoData[date] = data;
+      saveCache("calendarPhotoDataCache", calendarPhotoData, 3600000);
+      const totalPhotos = data.reduce((sum, entry) => sum + entry.photo_num, 0);
+      photoCountElement.textContent = `${totalPhotos} photos`;
+    })
+    .withFailureHandler(() => {
+      if (retryCount < 1) {
+        updatePhotoCountForDate(date, photoCountElement, retryCount + 1);
+      } else {
+        photoCountElement.textContent = "can not load";
+        // Optionally, schedule a retry after 5 seconds:
+        setTimeout(() => {
+          updatePhotoCountForDate(date, photoCountElement, 0);
+        }, 5000);
+      }
+    })
+    .getPhotoCountsByDate(date);
+}
+
+function toggleDateSelection(dateElement) {
+  selectedLocation = '';
+  document.querySelectorAll(".date-cell.selected").forEach(el => el.classList.remove("selected"));
+  dateElement.classList.add("selected");
+  
+  const date = dateElement.getAttribute("data-date");
+  updateSelectedDate(date);
+  displayDateDetails(date);
+  
+  // 自動捲動到頁面最下面
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+function updateSelectedDate(date) {
+  selectedDate = date;
+  if (selectedDateDisplay) {
+    selectedDateDisplay.textContent = date;
+  }
+}
+
+function displayDateDetails(date) {
+  if (!dateDetailsContainer) return;
+  dateDetailsContainer.innerHTML = "";
+  
+  if (!calendarPhotoData.hasOwnProperty(date)) {
+    dateDetailsContainer.textContent = "No photo";
+    google.script.run
+      .withSuccessHandler((data) => {
+        calendarPhotoData[date] = data;
+        generateDateDetails(data);
+      })
+      .withFailureHandler(() => {
+        dateDetailsContainer.textContent = "loadong failed";
+      })
+      .getPhotoCountsByDate(date);
+  } else {
+    generateDateDetails(calendarPhotoData[date]);
+  }
+}
+
+function generateDateDetails(data) {
+  if (!dateDetailsContainer) return;
+  
+  // 計算總照片數量
+  const totalPhotos = data.reduce((sum, entry) => sum + entry.photo_num, 0);
+  
+  // 顯示總計
+  const header = document.createElement("div");
+  header.textContent = `total：${totalPhotos} photos`;
+  dateDetailsContainer.appendChild(header);
+  
+  // 為每個地點生成一個子項
+  data.forEach(entry => {
+    const detailItem = document.createElement("div");
+    detailItem.style.display = "flex";
+    detailItem.style.alignItems = "center";
+    detailItem.style.marginTop = "5px";
+    detailItem.style.cursor = "pointer";
+    
+    // 使用從 doGet 傳來的 locationImages（此處已經是核心資料）
+    if (locationImages.hasOwnProperty(entry.location)) {
+      const img = document.createElement("img");
+      img.src = locationImages[entry.location];
+      img.alt = entry.location;
+      img.style.width = "50px";
+      img.style.height = "50px";
+      img.style.objectFit = "cover";
+      img.style.marginRight = "10px";
+      detailItem.appendChild(img);
+    }
+    
+    // 顯示地點與照片數量的文字
+    const textDiv = document.createElement("div");
+    textDiv.textContent = `${entry.location}: ${entry.photo_num} photos`;
+    detailItem.appendChild(textDiv);
+    
+    // 點擊事件處理
+    detailItem.addEventListener("click", function() {
+      checkAndRedirectToSelection(selectedDate, entry.location);
+    });
+    
+    dateDetailsContainer.appendChild(detailItem);
+  });
+}
+
+// ===================================================
+// 6. 地點頁面功能
+// ===================================================
+
+// 當點選地點項時處理邏輯
+function handleLocationItemClick(event) {
+  const item = event.currentTarget;
+  // 清除其他地點項的選中狀態
+  document.querySelectorAll(".location-item").forEach(el => el.classList.remove("selected"));
+  item.classList.add("selected");
+
+  const locationName = item.getAttribute("data-location");
+
+  // 如果該地點目前正在載入中，直接返回（避免重複請求）
+  if (locationLoadingState[locationName]) {
+    return;
+  }
+
+  // 更新全域目前選中的地點
+  currentSelectedLocation = locationName;
+  updateSelectedLocation(locationName); // 更新 UI 中顯示選擇的地點
+
+  // 顯示右側詳細區域
+  const locationDetail = document.getElementById("location-detail");
+  if (locationDetail) {
+    locationDetail.classList.add("active");
+    locationDetail.style.display = "block";
+
+    // 更新詳細區域標題與提示文字
+    const selectedTitle = document.getElementById("selected-location-title");
+    if (selectedTitle) selectedTitle.textContent = locationName;
+    const selectedInfo = document.getElementById("selected-location-info");
+    if (selectedInfo) selectedInfo.innerHTML = "loading date data...";
+
+    // 檢查並建立日期子項容器
+    let dateItemsContainer = document.getElementById("location-date-items");
+    if (!dateItemsContainer) {
+      dateItemsContainer = document.createElement("div");
+      dateItemsContainer.id = "location-date-items";
+      dateItemsContainer.style.marginTop = "10px";
+      locationDetail.appendChild(dateItemsContainer);
+    } else {
+      dateItemsContainer.innerHTML = "";
+    }
+
+    // 從 localStorage 讀取地點快取資料
+    const cachedLocationData = loadCache("locationPhotoCache");
+    if (cachedLocationData) {
+      locationPhotoCache = cachedLocationData;
+    } else {
+      locationPhotoCache = {};
+    }
+
+    // 如果 cache 中已有該地點的資料，直接使用並更新 UI
+    if (locationPhotoCache.hasOwnProperty(locationName)) {
+      selectedInfo.innerHTML = "";
+      generateDateSubItemsForLocation(locationPhotoCache[locationName], locationName);
+    } else {
+      // 標記該地點正在載入中，並向後端請求該地點的資料
+      locationLoadingState[locationName] = true;
+      google.script.run
+        .withSuccessHandler((data) => {
+          // 無論目前是否仍選取該地點，都先更新 cache
+          if (locationPhotoCache.hasOwnProperty(locationName)) {
+            // 若已存在，將新資料與現有資料依日期去重合併
+            let existingData = locationPhotoCache[locationName];
+            data.forEach(newEntry => {
+              if (!existingData.find(entry => entry.date === newEntry.date)) {
+                existingData.push(newEntry);
+              }
+            });
+            // 依日期排序（例如降序）
+            existingData.sort((a, b) => new Date(b.date) - new Date(a.date));
+            locationPhotoCache[locationName] = existingData;
+          } else {
+            locationPhotoCache[locationName] = data;
+          }
+          // 更新 localStorage 快取
+          saveCache("locationPhotoCache", locationPhotoCache, 3600000); // 1 小時過期
+
+          // 如果目前仍選取該地點，則更新 UI
+          if (currentSelectedLocation === locationName) {
+            selectedInfo.innerHTML = "";
+            generateDateSubItemsForLocation(locationPhotoCache[locationName], locationName);
+          }
+          locationLoadingState[locationName] = false;
+        })
+        .withFailureHandler(() => {
+          if (currentSelectedLocation === locationName) {
+            dateItemsContainer.innerHTML = "<p>loading date data faild, please try again later.</p>";
+          }
+          locationLoadingState[locationName] = false;
+        })
+        .getPhotoCountsByLocation(locationName);
+    }
+  }
+}
+
+
+function generateDateSubItemsForLocation(data, locationName) {
+  // 取得日期子項容器
+  const container = document.getElementById("location-date-items");
+  if (!container) return;
+  
+  // 可根據需求先將數據排序（例如按日期降序排列）
+  data.sort((a, b) => new Date(b.date) - new Date(a.date));
+  
+  data.forEach(entry => {
+    // 建立每個日期子項
+    const dateItem = document.createElement("div");
+    dateItem.className = "date-subitem";
+    dateItem.style.cursor = "pointer";
+    dateItem.style.padding = "5px";
+    dateItem.style.border = "1px solid #ccc";
+    dateItem.style.borderRadius = "4px";
+    dateItem.style.marginBottom = "5px";
+    // 顯示格式：YYYY-MM-DD：X 張照片
+    dateItem.textContent = `${entry.date}：${entry.photo_num} photos`;
+    
+    // 綁定點擊事件：當點擊後儲存日期與地點並跳轉
+    dateItem.addEventListener("click", function() {
+      checkAndRedirectToSelection(entry.date, locationName);
+    });
+    
+    container.appendChild(dateItem);
+  });
+}
+
+function updateSelectedLocation(location) {
+  selectedDate = '';
+  selectedLocation = location;
+  if (selectedLocationDisplay) {
+    selectedLocationDisplay.textContent = location;
+  }
+}
+
+function updateDatePhotoCountsByLocation(location) {
+  if (!location) return;
+  google.script.run
+    .withSuccessHandler((data) => {
+      const dateCells = document.querySelectorAll(".date-cell");
+      dateCells.forEach((cell) => {
+        const date = cell.getAttribute("data-date");
+        const match = data.find((entry) => entry.date === date);
+        const photoCount = match ? match.photo_num : 0;
+        const photoCountElement = cell.querySelector(".photo-count");
+        if (photoCountElement) {
+          photoCountElement.textContent = `${photoCount} photos`;
+          if (!calendarPhotoData.hasOwnProperty(date)) {
+            calendarPhotoData[date] = [{ location: location, photo_num: photoCount, date: date }];
+          }
+        }
+      });
+    })
+    .getPhotoCountsByLocation(location);
+}
+
+function updateLocationLastUpdateDates() {
+  document.querySelectorAll(".location-item").forEach((item) => {
+    const locationName = item.getAttribute("data-location");
+    const updateDateElem = item.querySelector(".update-date");
+    if (updateDateElem) {
+      google.script.run
+        .withSuccessHandler((data) => {
+          updateDateElem.textContent = data.lastUpdate || "Unknown";
+        })
+        .withFailureHandler(() => {
+          updateDateElem.textContent = "Loading failed";
+        })
+        .getLocationLastUpdate(locationName);
+    }
+  });
+}
+
+// ===================================================
+// 7. 無限滾動：加載更多照片數據
+// ===================================================
+function loadMorePhotos() {
+  if (isLoading || currentOffset >= allPhotoData.length) return;
+  isLoading = true;
+  const photoList = document.getElementById("photo-list");
+  if (!photoList) return;
+  const nextBatch = allPhotoData.slice(currentOffset, currentOffset + limit);
+  nextBatch.forEach((entry) => {
+    const photoItem = document.createElement("div");
+    photoItem.className = "photo-item";
+    photoItem.innerHTML = `<p>${entry.date} - ${entry.photo_num} phtots</p>`;
+    photoList.appendChild(photoItem);
+  });
+  currentOffset += limit;
+  isLoading = false;
+}
+
+// ===================================================
+// 8. 頁面導向：日期與地點同時選取後跳轉至 selection 頁面
+// ===================================================
+function checkAndRedirectToSelection(selectedDate, selectedLocation) {
+  localStorage.setItem("dateInput", selectedDate);
+  localStorage.setItem("locationSelect", selectedLocation);
+  let baseUrl = localStorage.getItem("baseUrl");
+  window.top.location.href = baseUrl + "?v=selection";
+}
+
+
+// 儲存帶過期時間的快取資料
+function saveCache(key, data, expirationMillis) {
+  const cacheObject = {
+    data: data,
+    expiry: new Date().getTime() + expirationMillis
+  };
+  localStorage.setItem(key, JSON.stringify(cacheObject));
+}
+
+// 讀取帶過期時間的快取資料
+function loadCache(key) {
+  const cacheString = localStorage.getItem(key);
+  if (!cacheString) return null;
+  try {
+    const cacheObject = JSON.parse(cacheString);
+    if (new Date().getTime() > cacheObject.expiry) {
+      // 資料已過期，清除快取並返回 null
+      localStorage.removeItem(key);
+      return null;
+    }
+    return cacheObject.data;
+  } catch (e) {
+    localStorage.removeItem(key);
+    return null;
+  }
+}
+
+</script>

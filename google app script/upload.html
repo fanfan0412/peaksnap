@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Page</title>
+    <?!= include("upload-css"); ?>
+    <?!= include("navbar-css"); ?>
+    <?!= include("botbar-css"); ?>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+    <!-- 頁面標題 -->
+    <h1 id="welcomeHeader">Welcome XXX</h1>
+    
+    <!-- 上傳記錄表格 -->
+    <table id="uploadTable">
+      <thead>
+        <tr>
+          <th data-column="location">Location</th>
+          <th data-column="date">Date</th>
+          <th data-column="link">Upload Folder Site</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- 動態生成資料列 -->
+      </tbody>
+    </table>
+
+    <!-- 上傳表單 -->
+    <div class="upload-form">
+      <h2>Create Upload Folder</h2>
+      <label for="uploadDate">Date:</label>
+      <!-- 使用日期選擇器，格式由瀏覽器處理，之後可以透過 JS 轉換成 YYYY.MM.DD 格式 -->
+      <input type="date" id="uploadDate" required>
+      
+      <label for="uploadLocation">Location:</label>
+      <!-- 使用下拉選單，選項來自 doGet 傳入的 location 物件 -->
+      <select id="uploadLocation" required>
+        <option value="" disabled selected>Select location</option>
+        <? for (var loc in location) { ?>
+          <option value="<?= loc ?>"><?= loc ?></option>
+        <? } ?>
+      </select>
+      
+      <button type="button" onclick="getUploadFolder()">Create Upload Folder</button>
+    </div>
+    
+    <!-- 顯示結果 -->
+    <div id="uploadResult"></div> 
+    <?!= include("botbar"); ?>   
+
+    <?!= include("upload-js"); ?>
+  </body>
+</html>

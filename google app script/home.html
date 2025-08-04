@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peaksnap</title>
+    <?!= include("home-css"); ?>
+    <?!= include("navbar-css"); ?>
+    <?!= include("botbar-css"); ?>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+
+    <!-- Home Page -->
+    <div id="homePage" style="display: block;">
+      <div id="hero-section" class="hero-section">
+        <div class="hero-image-container">
+          <img src="https://theprojectbucket.s3.ap-southeast-2.amazonaws.com/photographer.jpg" alt="Photographer" class="hero-image" >
+        </div>
+        <div class="hero-text-container">
+          <h1>PeakSnap: Freeze Your Peak Moments!</h1>
+          <p>Welcome to PeakSnap, your go-to photography service for capturing the pinnacle of your skiing adventures. We specialize in immortalizing your high-flying moments and breathtaking runs on the slopes. Let PeakSnap turn your snowy experiences into lasting memories you’ll treasure forever.</p>
+          <a href="<?= ScriptApp.getService().getUrl();?>?v=preselection" class="hero-button" target="_top">Highlight Photos Here</a>
+        </div>
+      </div>
+      <!-- 輪播區段 -->
+      <div class="carousel-container">
+        <div class="carousel-images">
+          <? for (var i = 0; i < carouselData.length; i++) { ?>
+            <img src="<?= carouselData[i].url ?>" alt="<?= carouselData[i].picture_name ?>">
+          <? } ?>
+        </div>
+
+        <!-- Previous and Next Buttons -->
+        <div class="carousel-buttons">
+          <button onclick="prevImage()">&#x2039;</button>
+          <button onclick="nextImage()">&#x203A;</button>
+        </div>
+
+        <!-- Indicators -->
+        <div class="indicators" id="indicators"></div>
+      </div>
+
+      <!-- Photographer Recruitment Section -->
+      <div class="recruitment-section">
+        <h2>We’re Looking for Talented Photographers! 📷</h2>
+        <p>
+          Are you passionate about photography and snow sports? Join the PeakSnap team and help us capture the most exciting moments on the slopes! 
+    We’re looking for creative, motivated photographers to collaborate with us this season.
+          <br><br>
+          Interested? Reach out to us at: 
+          <a href="mailto:peaksnap.info@gmail.com">peaksnap.info@gmail.com</a>
+        </p>
+      </div>
+    </div>
+    <?!= include("botbar"); ?>
+
+    <?!= include("home-js"); ?>
+    <?!= include("storage-js"); ?>
+    
+  </body>
+</html>

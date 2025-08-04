@@ -1,0 +1,1151 @@
+<script>    
+// 模態對話框邏輯
+document.addEventListener('DOMContentLoaded', () => {
+  loadStateFromLocalStorage();
+  updateCart();
+  let countdown = 5;
+  const countdownElement = document.getElementById('countdown');
+  const agreeButton = document.getElementById('agreeButton');
+  const emailInput = document.getElementById('userEmail');
+  const nameInput = document.getElementById('userName');
+
+  // 禁用同意按钮直到满足条件
+  const updateAgreeButtonState = () => {
+    if (countdown === 0 && emailInput.value && nameInput.value) {
+      agreeButton.style.opacity = '1';
+      agreeButton.style.pointerEvents = 'auto';
+      countdownElement.style.display = 'none';
+    } else {
+      agreeButton.style.opacity = '0.5';
+      agreeButton.style.pointerEvents = 'none';
+    }
+  };
+
+  // 倒计时逻辑
+  const countdownInterval = setInterval(() => {
+    countdown--;
+    countdownElement.textContent = `Please wait ${countdown} sec...`;
+    updateAgreeButtonState();
+
+    if (countdown === 0) {
+      clearInterval(countdownInterval);
+    }
+  }, 1000); // 每秒更新倒计时
+
+  // 输入框监听变化
+  emailInput.addEventListener('input', updateAgreeButtonState);
+  nameInput.addEventListener('input', updateAgreeButtonState);
+  if (dateInput && locationSelect){
+    loadImages(false);
+    currentDateLocation.textContent = `date: ${dateInput}，location: ${locationSelect}`;
+  } else {
+    currentDateLocation.textContent = ""; // 若尚未選擇，可保持空白
+  }
+
+  const currentFreeQuotaElem = document.getElementById('currentFreeQuota');
+  if (currentFreeQuotaElem) {
+    let freeQuota = localStorage.getItem("freeQuota") || "0";
+    currentFreeQuotaElem.textContent = freeQuota;
+  }
+  // 根據 localStorage 中的 imagesPerPage 更新輸入框的值
+  const imagesPerPageStored = localStorage.getItem("imagesPerPage");
+  if (imagesPerPageStored) {
+    document.getElementById('imagesPerPageInput').value = imagesPerPageStored;
+    imagesPerPage = parseInt(imagesPerPageStored, 10);
+  }
+});
+
+function toggleSearchOptions() {
+  const searchOptions = document.getElementById('searchOptions');
+  const toggleBtn = document.getElementById('toggleSearchOptions');
+  if (searchOptions.style.display === 'none' || searchOptions.style.display === '') {
+    searchOptions.style.display = 'block';
+    toggleBtn.innerText = 'Hide search options';
+  } else {
+    searchOptions.style.display = 'none';
+    toggleBtn.innerText = 'Display search options.';
+  }
+}
+
+// 假設頁面上有 id="dateInput" 與 id="locationSelect"，還有顯示當前選擇的元素 id 為 "currentDateLocation"
+function updateCurrentDateLocation() {
+  const dateInputVal = document.getElementById("dateInput").value;
+  const locationSelectVal = document.getElementById("locationSelect").value;
+  console.log('date: '+dateInputVal);
+  console.log('loaction: '+locationSelectVal);
+  const currentDateLocation = document.getElementById("currentDateLocation");
+  if (dateInputVal && locationSelectVal) {
+    console.log('in');
+    console.log(`date: ${dateInputVal}, location: ${locationSelectVal}`);
+    currentDateLocation.textContent = `date: ${dateInputVal}, location: ${locationSelectVal}`;
+  } else {
+    currentDateLocation.textContent = "";
+  }
+}
+
+function hideDisclaimer() {
+    // 設置 localStorage 標誌，表示用戶已同意聲明
+    localStorage.setItem("disclaimerAgreed", "true");
+    // 隱藏聲明框
+    document.getElementById("disclaimerModal").style.display = "none";
+  }
+
+// 跳转到确认页面
+function goToConfirmationPage() {
+  if (Object.keys(selectedImages).length === 0) {
+    alert('Please select at least one photo.');
+    return;
+  }
+  displayConfirmationPage();
+}
+
+// 显示确认页面
+function displayConfirmationPage() {
+  const selectionPage = document.getElementById('selectionPage');
+  const confirmationPage = document.getElementById('confirmationPage');
+  const confirmationList = document.getElementById('confirmationList');
+  const totalPriceElement = document.getElementById('totalPrice');
+
+  // 隱藏選擇頁面，顯示確認頁面
+  selectionPage.style.display = 'none';
+  confirmationPage.style.display = 'block';
+  confirmationList.innerHTML = '';
+
+  // 從 localStorage 中讀取歷史訂單記錄，整理出已購買的照片 ID
+  let historyOrders = JSON.parse(localStorage.getItem("historyOrders") || "{}");
+  let purchasedPhotoIds = new Set();
+  for (let orderId in historyOrders) {
+    if (historyOrders.hasOwnProperty(orderId)) {
+      let order = historyOrders[orderId];
+      if (order.details && Array.isArray(order.details)) {
+        order.details.forEach(detail => {
+          if (detail.photo_id) {
+            purchasedPhotoIds.add(detail.photo_id.toString());
+          }
+        });
+      }
+    }
+  }
+
+  let totalPrice = 0;
+
+  // 遍歷 selectedImages（key 為照片序號）
+  Object.keys(selectedImages).forEach(photoId => {
+    // 從 imageCache 中取得圖片詳細資訊
+    const image = imageCache[photoId];
+    if (!image) return; // 若資料未準備好則跳過
+
+    const listItem = document.createElement('li');
+    listItem.style.position = 'relative';
+
+    // 建立右上角的移除按鈕
+    const removeButton = document.createElement('button');
+    removeButton.className = 'remove-button';
+    removeButton.textContent = '×';
+    removeButton.addEventListener('click', function () {
+      delete selectedImages[photoId];
+      updateCart();
+      syncCheckboxes(photoId, false);
+      displayConfirmationPage(); // 重新刷新確認頁面
+    });
+
+    // 圖片預覽
+    const img = document.createElement('img');
+    img.src = image.url;
+    img.alt = image.name;
+
+    // 顯示照片名稱
+    const nameLabel = document.createElement('p');
+    nameLabel.textContent = image.name;
+
+    // 顯示價格
+    const priceLabel = document.createElement('p');
+    let price = parseFloat(image.price) || 0;
+    let isPurchased = purchasedPhotoIds.has(photoId.toString());
+    if (isPurchased) {
+      // 如果該照片已購買，價格設為 0 並加上標註
+      price = 0;
+      priceLabel.textContent = `Price: ${price.toFixed(2)} USD (Purchased)`;
+      priceLabel.style.color = 'red';
+    } else {
+      priceLabel.textContent = `Price: ${price.toFixed(2)} USD`;
+      totalPrice += price;
+    }
+
+    listItem.appendChild(removeButton);
+    listItem.appendChild(img);
+    listItem.appendChild(nameLabel);
+    listItem.appendChild(priceLabel);
+    confirmationList.appendChild(listItem);
+  });
+
+  totalPriceElement.textContent = `Total Price: ${totalPrice.toFixed(2)} USD`;
+}
+
+// 取消订单，回到主页面并清空购物车
+function cancelOrder() {
+  selectedImages = {};
+  updateCart();
+  syncCheckboxesAll(false);
+  goBackToSelectionPage();
+}
+
+// 回到主页面继续挑选照片
+function goBackToSelectionPage() {
+  const selectionPage = document.getElementById('selectionPage');
+  const confirmationPage = document.getElementById('confirmationPage');
+
+  selectionPage.style.display = 'block';
+  confirmationPage.style.display = 'none';
+}
+
+// 初始化全域快取物件
+let totalPages = 0; // 总页数
+let filter = {
+        photographer: [],
+        helmet: [],
+        jacket: [],
+        pants: []
+      };
+
+
+// 主函数：加载图片
+function loadImages(newQuery = true) {
+  updateCurrentDateLocation();
+  const imageList = document.getElementById('imageList');
+
+  if (newQuery) {
+    dateInput = document.getElementById('dateInput').value;
+    locationSelect = document.getElementById('locationSelect').value;
+  }
+  imageList.innerHTML = ''; // 清空图片列表
+  totalPages = 0; // 重置总页数
+  currentPage = 1;
+
+  if (!dateInput || !locationSelect) {
+    alert('Please select a date and location first.');
+    return;
+  }
+
+  const formattedDate = dateInput.replace(/-/g, '.');
+  queryKey = `${formattedDate}_${locationSelect}`;
+
+  // 若本地已有缓存，先显示本地数据
+  if (pageCache[queryKey]) {
+    const filteredIds = getFilteredPhotoIds(queryKey);
+    loadPage(currentPage, filteredIds);
+    generatePhotographerFilter();
+  } else {
+    document.getElementById('loading').style.display = 'block';
+  }
+
+  // 保存当前查询条件到局部变量，以防全局 queryKey 后续变化
+  const thisQueryKey = queryKey;
+
+  // 向后端请求最新数据
+  google.script.run
+    .withSuccessHandler(result => {
+      document.getElementById('loading').style.display = 'none';
+
+      // 如果此时全局 queryKey 与当时请求时的不同，说明用户已切换条件，忽略此返回数据
+      if (thisQueryKey !== queryKey) {
+        return;
+      }
+
+      if (result.images.length > 0) {
+        // 处理后端返回的新数据
+        const newIds = result.images.map(image => {
+          const photoIdMatch = image.name.match(/_(\d+)\.jpg$/);
+          const photoId = photoIdMatch ? photoIdMatch[1] : null;
+          if (photoId) {
+            // 仅当 imageCache 中不存在时才新增
+            if (!imageCache.hasOwnProperty(photoId)) {
+              imageCache[photoId] = { ...image, price: -1 };
+            }
+            return photoId;
+          }
+        }).filter(Boolean);
+
+        // 覆盖更新 pageCache
+        pageCache[thisQueryKey] = newIds;
+
+        const filteredIds = getFilteredPhotoIds(thisQueryKey);
+        loadPage(currentPage, filteredIds);
+        generatePhotographerFilter();
+      } else {
+        // 后端无新数据时，可根据需求处理
+        const imageList = document.getElementById('imageList');
+        imageList.innerHTML = "<p style='text-align:center; color:#888;'>There are no photos for the selected date and location.</p>";
+      }
+    })
+    .listImages(formattedDate, locationSelect);
+}
+
+
+// 加载指定页面
+function loadPage(pageNumber, filteredIds) {
+  // 當沒有照片時，顯示提示訊息
+  if (filteredIds.length === 0) {
+    const imageList = document.getElementById('imageList');
+    imageList.innerHTML = '<p style="text-align:center;">There are no photos.</p>';
+    updatePagination(filteredIds);
+    return;
+  }
+
+  console.log(pageNumber);
+  totalPages = Math.ceil(filteredIds.length / imagesPerPage);
+  if (pageNumber < 1 || pageNumber > totalPages) {
+    alert('Invalid page number.');
+    return;
+  }
+
+  currentPage = pageNumber; // 更新当前页码
+  const imageList = document.getElementById('imageList');
+  imageList.innerHTML = ''; // 清空当前显示的图片列表
+
+  const startIndex = (pageNumber - 1) * imagesPerPage;
+  const endIndex = Math.min(startIndex + imagesPerPage, filteredIds.length);
+
+  const currentPhotoIds = filteredIds.slice(startIndex, endIndex);
+
+  currentPhotoIds.forEach(photoId => {
+    if (imageCache[photoId]) {
+      // 如果缓存中已有完整数据，直接显示
+      displayImage(imageCache[photoId], photoId);
+      if (imageCache[photoId].price === -1) {
+        // 如果价格未加载，发起详细信息请求
+        fetchImageData(photoId);
+      }
+    }
+  });
+
+  updatePagination(filteredIds);
+}
+
+
+// 请求单张图片的详细数据
+function fetchImageData(photoId, retryCount = 0) {
+  const MAX_RETRIES = 10;
+
+  google.script.run
+    .withSuccessHandler(imageDetails => {
+      if (imageDetails) {
+        // 更新缓存
+        imageCache[photoId] = {
+          ...imageCache[photoId],
+          url: imageDetails.url,
+          original_price: imageDetails.original_price,
+          price: imageDetails.price,
+        };
+
+        // 更新显示
+        displayImage(imageCache[photoId], photoId);
+      }
+    })
+    .withFailureHandler(error => {
+      console.warn(`Fetch failed for photoId ${photoId}: ${error.message}`);
+
+      if (retryCount < MAX_RETRIES) {
+        console.log(`Retrying (${retryCount + 1}/${MAX_RETRIES}) after 1 second...`);
+        setTimeout(() => {
+          fetchImageData(photoId, retryCount + 1);
+        }, 1000); // 1秒延遲
+      } else {
+        console.error(`Failed to fetch image data for ${photoId} after ${MAX_RETRIES} retries.`);
+      }
+    })
+    .getPhotoById(photoId);
+}
+
+//更新每頁數量
+function updateImagesPerPage() {
+  const imagesPerPageInput = document.getElementById('imagesPerPageInput').value;
+
+  // 確保輸入值是有效數字且至少為 1
+  const newImagesPerPage = parseInt(imagesPerPageInput, 10);
+  if (isNaN(newImagesPerPage) || newImagesPerPage < 1) {
+    alert('Please enter a valid number of images per page (at least 1).');
+    return;
+  }
+  if (newImagesPerPage > 100) {
+    alert('Please enter a smaller number of images per page (up to 50).');
+    return;
+  }
+
+  imagesPerPage = newImagesPerPage; // 更新每頁顯示的圖片數量
+  if (queryKey){
+    filteredIds = getFilteredPhotoIds(queryKey)
+    loadPage(1, filteredIds);
+  }
+}
+
+// 更新分页按钮
+function updatePagination(filteredIds) {
+  const pagination = document.getElementById('pagination');
+  pagination.innerHTML = ''; // 清空舊內容
+
+  // 如果沒有照片，建立一個禁用的下拉選單，僅顯示第一頁
+  if (filteredIds.length === 0) {
+    const select = document.createElement('select');
+    select.id = 'pageSelect';
+    select.disabled = true;
+    const option = document.createElement('option');
+    option.value = 1;
+    option.textContent = '1';
+    select.appendChild(option);
+    pagination.appendChild(select);
+    return;
+  }
+
+  // 建立上一頁按鈕
+  const prevBtn = document.createElement('button');
+  prevBtn.id = 'prevPageBtn';
+  prevBtn.textContent = 'Previous';
+  // 若目前是第一頁則禁用上一頁按鈕
+  prevBtn.disabled = currentPage === 1;
+  prevBtn.addEventListener('click', () => {
+    if (currentPage > 1) {
+      loadPage(currentPage - 1, filteredIds);
+    }
+  });
+  pagination.appendChild(prevBtn);
+
+  // 建立頁碼下拉選單
+  const select = document.createElement('select');
+  select.id = 'pageSelect';
+  for (let i = 1; i <= totalPages; i++) {
+    const option = document.createElement('option');
+    option.value = i;
+    option.textContent = i;
+    if (i === currentPage) {
+      option.selected = true;
+    }
+    select.appendChild(option);
+  }
+  // 當下拉選單改變時，載入對應的頁碼
+  select.addEventListener('change', function() {
+    const selectedPage = parseInt(this.value, 10);
+    loadPage(selectedPage, filteredIds);
+  });
+  pagination.appendChild(select);
+
+  // 建立下一頁按鈕
+  const nextBtn = document.createElement('button');
+  nextBtn.id = 'nextPageBtn';
+  nextBtn.textContent = 'Next';
+  // 若目前是最後一頁則禁用下一頁按鈕
+  nextBtn.disabled = currentPage === totalPages;
+  nextBtn.addEventListener('click', () => {
+    if (currentPage < totalPages) {
+      loadPage(currentPage + 1, filteredIds);
+    }
+  });
+  pagination.appendChild(nextBtn);
+}
+
+
+//複選框
+function toggleSection() {
+  var section = document.getElementById('expandableSection');
+  if (section.style.display === 'none' || section.style.display === '') {
+    section.style.display = 'block';
+  } else {
+    section.style.display = 'none';
+  }
+}
+
+// 處理複選框選擇的函數
+function handleCheckboxChange(event, category, suffix = '') {
+  const value = event.target.nextSibling.textContent.trim() + suffix;
+
+  if (event.target.checked) {
+    // 勾選時，將值加入對應的 filter list
+    if (!filter[category].includes(value)) {
+      filter[category].push(value);
+    }
+  } else {
+    // 取消勾選時，從對應的 filter list 移除值
+    const index = filter[category].indexOf(value);
+    if (index !== -1) {
+      filter[category].splice(index, 1);
+    }
+  }
+
+  console.log(`Updated filter for ${category}:`, filter[category]);
+}
+
+// 綁定事件給所有複選框
+function initializeFilters() {
+  // Photographer
+  document.querySelectorAll('.filter-section:nth-child(1) .filter-checkbox-group input').forEach(input => {
+    input.addEventListener('change', (event) => handleCheckboxChange(event, 'photographer'));
+  });
+
+  // Helmet
+  document.querySelectorAll('.filter-section:nth-child(2) .filter-checkbox-group input').forEach(input => {
+    input.addEventListener('change', (event) => handleCheckboxChange(event, 'helmet', '帽'));
+  });
+
+  // Jacket
+  document.querySelectorAll('.filter-section:nth-child(3) .filter-checkbox-group input').forEach(input => {
+    input.addEventListener('change', (event) => handleCheckboxChange(event, 'jacket', '服'));
+  });
+
+  // Pants
+  document.querySelectorAll('.filter-section:nth-child(4) .filter-checkbox-group input').forEach(input => {
+    input.addEventListener('change', (event) => handleCheckboxChange(event, 'pants', '褲'));
+  });
+}
+
+// 頁面加載完成後初始化
+document.addEventListener('DOMContentLoaded', initializeFilters);
+
+function applyFilters() {
+  // 檢查是否已選擇日期與地點，確保 queryKey 有值
+  if (typeof queryKey !== 'undefined' && queryKey) {
+    // 根據當前的 filter 條件取得過濾後的照片 ID 列表
+    let filteredIds = getFilteredPhotoIds(queryKey);
+    // 從第一頁開始重新載入圖片
+    loadPage(1, filteredIds);
+  } else {
+    alert('Please select a date and location first.');
+  }
+}
+
+//更新篩選條件(停用)
+function updateFilter() {
+  const filterInput = document.getElementById('filterInput').value.trim();
+  if (!filterInput) {
+    alert('Please enter a filter keyword.');
+    return;
+  }
+
+  // 確保不添加重複的篩選條件
+  if (!filter.includes(filterInput)) {
+    filter.push(filterInput);
+    displayFilterTags(); // 更新筛选条件的显示
+    filteredIds = getFilteredPhotoIds(queryKey)
+    loadPage(1, filteredIds)
+  } else {
+    alert('This filter condition already exists.');
+  }
+  document.getElementById('filterInput').value = ''
+}
+
+//對照片進行篩選
+function getFilteredPhotoIds(queryKey) {
+  // 如果 queryKey 不存在於 pageCache，返回空列表
+  if (!pageCache[queryKey]) {
+    console.warn('Invalid queryKey:', queryKey);
+    return [];
+  }
+
+  const photoIds = pageCache[queryKey]; // 獲取該日期地點對應的所有照片 ID
+
+  // 如果沒有設定篩選條件，返回所有照片 ID
+  if (Object.keys(filter).length === 0) {
+    return photoIds;
+  }
+
+  // 遍歷照片 ID，篩選出符合所有條件的照片
+  const filteredIds = photoIds.filter(photoId => {
+    const image = imageCache[photoId];
+
+    // 對每個 key 的條件進行篩選
+    const isValid = Object.keys(filter).every(key => {
+      const conditions = filter[key]; // 該 key 對應的條件列表
+
+      // 如果該 key 沒有設置篩選條件，跳過篩選
+      if (!conditions || conditions.length === 0) {
+        return true;
+      }
+
+      // 確保照片名稱符合該 key 的聯集條件
+      return conditions.some(condition => 
+        image.name.toLowerCase().includes(condition.toLowerCase())
+      );
+    });
+
+    return isValid; // 返回是否符合篩選條件
+  });
+
+  return filteredIds; // 返回篩選後的照片 ID 列表
+}
+
+// 显示筛选条件的标签(停用)
+function displayFilterTags() {
+  const filterTagsContainer = document.getElementById('filterTagsContainer');
+  filterTagsContainer.innerHTML = ''; // 清空旧的标签
+
+  filter.forEach(condition => {
+    const tag = document.createElement('div');
+    tag.style.display = 'inline-block';
+    tag.style.margin = '5px';
+    tag.style.padding = '5px 10px';
+    tag.style.backgroundColor = '#FF8C00';
+    tag.style.color = '#fff';
+    tag.style.borderRadius = '5px';
+    tag.style.position = 'relative';
+
+    const text = document.createElement('span');
+    text.textContent = condition;
+
+    const closeButton = document.createElement('span');
+    closeButton.textContent = '×';
+    closeButton.style.marginLeft = '10px';
+    closeButton.style.cursor = 'pointer';
+    closeButton.addEventListener('click', () => removeFilter(condition)); // 移除筛选条件
+
+    tag.appendChild(text);
+    tag.appendChild(closeButton);
+    filterTagsContainer.appendChild(tag);
+  });
+}
+
+// 移除筛选条件(停用)
+function removeFilter(condition) {
+  const index = filter.indexOf(condition);
+  if (index !== -1) {
+    filter.splice(index, 1); // 从筛选条件中移除
+    displayFilterTags(); // 更新筛选条件的显示
+    filteredIds = getFilteredPhotoIds(queryKey); // 更新筛选后的照片
+    loadPage(1, filteredIds); // 加载第一页
+  }
+}
+
+function searchPhotoById() {
+  const photoId = document.getElementById('photoIdInput').value.trim();
+  if (!photoId) return;
+
+  // 如果在 cache 中找到該圖片
+  if (imageCache[photoId]) {
+    // 若 cache 中的價格為 -1，則重新向後端請求詳細數據
+    if (imageCache[photoId].price === -1) {
+      document.getElementById('loading').style.display = 'block';
+      google.script.run.withSuccessHandler(image => {
+        document.getElementById('loading').style.display = 'none';
+        if (image) {
+          // 更新 cache，並顯示
+          imageCache[photoId] = image;
+          displaySearchedPhoto(image);
+        } else {
+          alert("No matching photo found. Please check if the serial number is correct.");
+        }
+      }).getPhotoById(photoId);
+    } else {
+      // 否則直接使用 cache 中的資料顯示圖片
+      displaySearchedPhoto(imageCache[photoId]);
+    }
+  } else {
+    // 沒有在 cache 中，則向後端請求
+    document.getElementById('loading').style.display = 'block';
+    google.script.run.withSuccessHandler(image => {
+      document.getElementById('loading').style.display = 'none';
+      if (image) {
+        // 記錄到 cache 中，包括 driveId、價格等資訊
+        imageCache[photoId] = image;
+        displaySearchedPhoto(image);
+      } else {
+        alert("No matching photo found. Please check if the serial number is correct.");
+      }
+    }).getPhotoById(photoId);
+  }
+}
+
+function displaySearchedPhoto(image) {
+  if (image) {
+    const searchImageList = document.getElementById('searchImageList');
+    searchImageList.innerHTML = '';
+
+    var photoId = extractPhotoId(image.name);
+    const listItem = document.createElement('li');
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = photoId;
+    checkbox.checked = selectedImages[photoId] || false;
+    checkbox.addEventListener('change', function () {
+      if (!photoId) return; // 若格式不正確，則直接返回
+      if (checkbox.checked) {
+        selectedImages[photoId] = true;  // 僅儲存序號（或用 true 作標記）
+      } else {
+        delete selectedImages[photoId];
+      }
+      syncCheckboxes(photoId, checkbox.checked);
+      updateCart();
+    });
+
+    const img = document.createElement('img');
+    img.src = image.url;
+    img.alt = image.name;
+    img.style.cursor = 'pointer';
+    img.addEventListener('click', function () {
+      showModal(image.url);
+    });
+
+    const nameLabel = document.createElement('p');
+    nameLabel.textContent = image.name;
+    
+    const priceLabel = document.createElement('p');
+    // 若 image.price 大於或等於 0 才顯示價格
+    if (typeof image.price !== 'undefined' && image.price >= 0) {
+      // 如果有 original_price 且與 price 不同，表示有特價
+      if (typeof image.original_price !== 'undefined' && image.original_price != image.price) {
+        priceLabel.innerHTML = `
+          <span style="text-decoration: line-through;">${parseFloat(image.original_price).toFixed(2)} USD</span>
+          <br>
+          <span style="color: red; font-weight: bold;">${parseFloat(image.price).toFixed(2)} USD</span>
+        `;
+      } else {
+        priceLabel.textContent = `Price: ${parseFloat(image.price).toFixed(2)} USD`;
+      }
+    } else {
+      priceLabel.textContent = 'Price: N/A';
+    }
+
+    listItem.appendChild(checkbox);
+    listItem.appendChild(nameLabel);
+    listItem.appendChild(img);
+    listItem.appendChild(priceLabel);
+    searchImageList.appendChild(listItem);
+  } else {
+    alert("No matching photo found. Please check if the serial number is correct.");
+  }
+}
+
+
+// 显示单张图片
+function displayImage(image, imageId) {
+  const imageList = document.getElementById('imageList');
+  let photoId = extractPhotoId(image.name);
+  if (!photoId) return;
+  
+  let existingItem = document.querySelector(`li[data-photo-id="${photoId}"]`);
+
+  if (!existingItem) {
+    existingItem = document.createElement('li');
+    existingItem.setAttribute('data-photo-id', photoId);
+    existingItem.style.position = 'relative'; // 確保絕對定位的移除按鈕正確定位
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = photoId;
+    checkbox.checked = selectedImages[photoId] || false;
+    checkbox.addEventListener('change', function () {
+      if (checkbox.checked) {
+        selectedImages[photoId] = true;
+      } else {
+        delete selectedImages[photoId];
+      }
+      syncCheckboxes(photoId, checkbox.checked);
+      updateCart();
+    });
+
+    const img = document.createElement('img');
+    // 預設佔位符
+    img.src = 'data:image/gif;base64,R0lGODlhEAAQAMQAAAAAAP///ywAAAAAEAAQAAACCoSPqcvtD6OctNqLs968+w+G4kiW5omm6sq27gvH8kxD46cEkwAAOw==';
+    img.alt = image.name;
+    // 加上點擊事件，點擊後放大圖片
+    img.style.cursor = 'pointer';
+    img.addEventListener('click', function () {
+      showModal(image.url);
+    });
+
+    const priceLabel = document.createElement('p');
+    priceLabel.textContent = 'loading...';
+
+    const nameLabel = document.createElement('p');
+    nameLabel.textContent = image.name;
+
+    existingItem.appendChild(checkbox);
+    existingItem.appendChild(img);
+    existingItem.appendChild(nameLabel);
+    existingItem.appendChild(priceLabel);
+
+    imageList.appendChild(existingItem);
+  }
+
+  const imgElement = existingItem.querySelector('img');
+  const priceLabel = existingItem.querySelector('p:last-child');
+
+  if (image.url) {
+    imgElement.src = image.url;
+    imgElement.onclick = function() {
+    showModal(image.url);
+  };
+  }
+  if (image.price >= 0) {
+    // 如果有 original_price 且與實際價格不一樣，表示有優惠
+    if (typeof image.original_price !== 'undefined' && image.original_price !== image.price) {
+      priceLabel.innerHTML = ''; // 清空先前內容
+      
+      const originalPriceSpan = document.createElement('span');
+      originalPriceSpan.style.textDecoration = 'line-through';
+      originalPriceSpan.textContent = `Price: ${parseFloat(image.original_price).toFixed(2)} USD`;
+      
+      const br = document.createElement('br');
+      
+      const salePriceSpan = document.createElement('span');
+      salePriceSpan.style.color = 'red';
+      salePriceSpan.style.fontWeight = 'bold';
+      salePriceSpan.textContent = `Now: ${image.price.toFixed(2)} USD`;
+      
+      priceLabel.appendChild(originalPriceSpan);
+      priceLabel.appendChild(br);
+      priceLabel.appendChild(salePriceSpan);
+    } else {
+      priceLabel.textContent = `Price: ${image.price.toFixed(2)} USD`;
+    }
+  }
+}
+
+
+// 顯示模態對話框並放大圖片
+function showModal(imageUrl) {
+  var modal = document.getElementById('imageModal');
+  var modalImg = document.getElementById('modalImage');
+  modalImg.src = imageUrl;
+  modal.style.display = 'block';
+}
+
+// 綁定關閉事件：點擊關閉按鈕
+document.getElementById('modalClose').addEventListener('click', function() {
+  document.getElementById('imageModal').style.display = 'none';
+});
+
+// 綁定關閉事件：點擊模態對話框背景（但非圖片）也關閉
+document.getElementById('imageModal').addEventListener('click', function(e) {
+  if (e.target === this) {
+    this.style.display = 'none';
+  }
+});
+
+
+function syncCheckboxes(photoId, isChecked) {
+  const checkboxes = document.querySelectorAll(`input[type="checkbox"][value="${photoId}"]`);
+  checkboxes.forEach(checkbox => {
+    checkbox.checked = isChecked;
+  });
+}
+
+function syncCheckboxesAll(isChecked) {
+  const checkboxes = document.querySelectorAll(`input[type="checkbox"]`);
+  checkboxes.forEach(checkbox => {
+    checkbox.checked = isChecked;
+  });
+}
+
+// 更新购物车
+function updateCart() {
+  // 將當前選中的照片序號存入 localStorage
+  localStorage.setItem("selectedImages", JSON.stringify(selectedImages));
+  
+  const cartItems = document.getElementById('cartItems');
+  const cartCount = document.getElementById('cartCount');
+  const cartTotalElem = document.getElementById('cartTotal');
+  cartItems.innerHTML = ''; // 清空購物車顯示
+  
+  let count = 0;
+  let totalPrice = 0;
+  let needsUpdate = false; // 若有異步請求的項目，稍後再更新購物車
+  
+  // 遍歷 selectedImages（假設 key 為照片序號，value 為 true）
+  for (const photoId in selectedImages) {
+    if (selectedImages.hasOwnProperty(photoId)) {
+      count++;
+      
+      // 如果 imageCache 中尚無該照片資料，則發起非同步請求
+      if (!imageCache[photoId]) {
+        // 呼叫後端取得圖片詳細資料
+        google.script.run
+          .withSuccessHandler(function(imageDetails) {
+            if (imageDetails) {
+              imageCache[photoId] = {
+                ...imageDetails
+              };
+              // 更新購物車（這裡呼叫 updateCart 重新刷新顯示）
+              updateCart();
+            }
+          })
+          .getPhotoById(photoId);
+        // 此項資料尚未準備好，暫時略過渲染
+        needsUpdate = true;
+        continue;
+      }
+      
+      // 從 imageCache 取得圖片詳細資訊
+      let image = imageCache[photoId];
+      totalPrice += parseFloat(image.price) || 0;
+      
+      // 建立購物車項目
+      const cartItem = document.createElement('div');
+      
+      // 移除按鈕
+      const removeButton = document.createElement('button');
+      removeButton.className = 'remove-button';
+      removeButton.textContent = '×';
+      removeButton.addEventListener('click', function () {
+        delete selectedImages[photoId];
+        syncCheckboxes(photoId, false);
+        updateCart();
+        
+      });
+      
+      // 圖片預覽
+      const img = document.createElement('img');
+      img.src = image.url;
+      img.alt = image.name;
+      
+      // 圖片名稱
+      const label = document.createElement('p');
+      label.textContent = image.name;
+      
+      cartItem.appendChild(removeButton);
+      cartItem.appendChild(img);
+      cartItem.appendChild(label);
+      cartItems.appendChild(cartItem);
+    }
+  }
+  
+  cartCount.textContent = count;
+  if (cartTotalElem) {
+    cartTotalElem.textContent = totalPrice.toFixed(2);
+  }
+  
+  // 如果有異步請求的項目，暫時不做進一步處理，因為待資料返回時 updateCart() 會再次呼叫
+}
+
+function toggleCart() {
+  const cartItems = document.getElementById('cartItems');
+  cartItems.style.display = cartItems.style.display === 'none' ? 'block' : 'none';
+}
+
+// 更新 selectedImages 时设置每张图片的价格
+function updateImageWithPrice(photoId, price) {
+  if (imageCache[photoId]) {
+    imageCache[photoId].price = price;
+  }
+}
+
+function confirmSubmission() {
+  const submitButton = document.querySelector('#confirmationPage button[onclick="confirmSubmission()"]');
+  submitButton.disabled = true; // 禁用提交按鈕
+  document.getElementById('orderSubmissionLoading').style.display = 'block'; // 顯示 loading
+  
+  // 取得用戶資訊
+  const buyerAccount = document.getElementById('userName').value;
+  const buyerEmail = document.getElementById('userEmail').value;
+  
+  // 從 localStorage 中讀取已購買的照片 ID（避免重複購買）
+  let historyOrders = JSON.parse(localStorage.getItem("historyOrders") || "{}");
+  let purchasedPhotoIds = new Set();
+  for (let orderId in historyOrders) {
+    if (historyOrders.hasOwnProperty(orderId)) {
+      let order = historyOrders[orderId];
+      // Only add photos from orders with a status of "completed" (case-insensitive)
+      if (order.status && order.status.toLowerCase() === "completed") {
+        if (order.details && Array.isArray(order.details)) {
+          order.details.forEach(detail => {
+            if (detail.photo_id) {
+              purchasedPhotoIds.add(detail.photo_id.toString());
+            }
+          });
+        }
+      }
+    }
+  }
+
+  // 刪除已購買的照片
+  Object.keys(selectedImages).forEach(photoId => {
+    if (purchasedPhotoIds.has(photoId.toString())) {
+      delete selectedImages[photoId];
+    }
+  });
+  localStorage.setItem("selectedImages", JSON.stringify(selectedImages));
+  updateCart();
+
+  // 在更新localStorage及購物車前，檢查剩下的照片數量
+  if (Object.keys(selectedImages).length === 0) {
+    document.getElementById('orderSubmissionLoading').style.display = 'none';
+    submitButton.disabled = false;
+    alert("The number of photos to purchase cannot be zero.");
+    return;
+  }
+  
+  // 取得所有未購買的照片及其價格
+  const photoIds = Object.keys(selectedImages);
+  let photoDriveIds = [];
+  let originalTotalPrice = 0;
+  let photoPrices = []; // 用於折抵計算
+  photoIds.forEach(photoId => {
+    if (imageCache[photoId]) {
+      photoDriveIds.push(imageCache[photoId].driveId);
+      let price = parseFloat(imageCache[photoId].price) || 0;
+      photoPrices.push({ photoId, price });
+      originalTotalPrice += price;
+    }
+  });
+  
+  // 讀取用戶希望使用的免費額度數量
+  const freeQuotaUsedInput = document.getElementById('freeQuotaUsed');
+  let freeQuotaUsed = parseInt(freeQuotaUsedInput.value, 10) || 0;
+  
+  // 從 localStorage 中取得目前可用的免費額度（登入時存入）
+  let availableFreeQuota = parseInt(localStorage.getItem("freeQuota") || "0", 10);
+  if (freeQuotaUsed > availableFreeQuota) {
+    alert(`You can use up to ${availableFreeQuota} free quota images.`);
+    freeQuotaUsed = availableFreeQuota;
+    freeQuotaUsedInput.value = freeQuotaUsed;
+  }
+
+  if (freeQuotaUsed < 0) {
+    freeQuotaUsed = 0;
+    freeQuotaUsedInput.value = freeQuotaUsed;
+  }
+  
+  // 按照片價格從高到低排序，並計算折抵金額（免費扣除該照片全額）
+  photoPrices.sort((a, b) => b.price - a.price);
+  let discount = 0;
+  for (let i = 0; i < freeQuotaUsed && i < photoPrices.length; i++) {
+    discount += photoPrices[i].price;
+  }
+  let discountedTotalPrice = originalTotalPrice - discount;
+  if (discountedTotalPrice < 0) discountedTotalPrice = 0;
+  
+  // 更新總價顯示，並顯示折抵訊息
+  document.getElementById('totalPrice').textContent = `Total Price: ${discountedTotalPrice.toFixed(2)} USD`;
+  document.getElementById('discountInfo').textContent = `Discount applied from free quota: ${discount.toFixed(2)} USD`;
+  
+  // 呼叫後端 confirmOrder，傳入額外 freeQuotaUsed 參數
+  google.script.run
+    .withSuccessHandler(orderId => {
+      document.getElementById('orderSubmissionLoading').style.display = 'none';
+      submitButton.disabled = false;
+      if (orderId) {
+        // 更新本地的免費額度
+        let availableFreeQuota = parseInt(localStorage.getItem("freeQuota") || "0", 10);
+        let newFreeQuota = availableFreeQuota - freeQuotaUsed;
+        if(newFreeQuota < 0) newFreeQuota = 0;
+        localStorage.setItem("freeQuota", newFreeQuota);
+        // 同時更新頁面上顯示免費額度的元素（若存在）
+        const currentFreeQuotaElem = document.getElementById('currentFreeQuota');
+        if(currentFreeQuotaElem) {
+          currentFreeQuotaElem.textContent = newFreeQuota;
+        }
+        // 清空已選照片並更新購物車
+        selectedImages = {};
+        updateCart();
+        // 取得 baseUrl (假設在 localStorage 中已存)
+        let baseUrl = localStorage.getItem("baseUrl");
+                
+        // 產生提示訊息區塊，包含一個超連結按鈕，讓用戶點擊後跳轉到 Order History 頁面
+        document.body.innerHTML = `
+          <div style="text-align: center; margin-top: 20%; font-family: Arial, sans-serif;">
+            <p>Order submitted successfully! Your order number is: ${orderId}.</p>
+            <p>We have already sent you an email from <strong>peaksnap.info@gmail.com</strong>, which contains the payment method details and a link to your order folder.</p>
+            <p>The order folder currently contains the photos you ordered, and once your payment is completed, the full-resolution photos will be added to the folder.</p>
+            <p>You can also click the button below to proceed to the Order List page to view the order details.</p>
+            <a href="${baseUrl}?v=orderHistory" target="_top" style="text-decoration:none;">
+              <button style="padding: 10px 20px; font-size: 16px;">Go to Order List</button>
+            </a>
+          </div>
+        `;
+      } else {
+        alert('Order submission failed. Please try again later.');
+      }
+    })
+    .withFailureHandler(error => {
+      document.getElementById('orderSubmissionLoading').style.display = 'none';
+      submitButton.disabled = false;
+      alert('订单提交失败，请稍后再试。错误信息：' + error.message);
+    })
+    .confirmOrder(buyerAccount, buyerEmail, photoIds, photoDriveIds, freeQuotaUsed);
+}
+
+
+// 綁定 "不是你嗎?" 按鈕的點擊事件
+  document.getElementById("logoutFromModal").addEventListener("click", function() {
+    // 從 localStorage 讀取 selectedImages 資料（若不存在則傳空物件字串）
+      var selectedImagesData = localStorage.getItem("selectedImages") || "{}";
+
+      google.script.run.withSuccessHandler(function() {
+      // 更新成功後清除 localStorage 的所有相關資料
+      let baseUrl = localStorage.getItem("baseUrl");
+      localStorage.clear();
+      localStorage.setItem("baseUrl", baseUrl);
+      // 使用 window.top.location.href 進行跳轉，確保跳轉到最上層窗口
+      try{
+          window.top.location.href = baseUrl + "?v=login";
+        } catch(e) {
+          document.documentElement.innerHTML = 
+            "<div style='text-align: center; margin-top: 20%; font-family: Arial, sans-serif;'>" +
+              "<p>You have been logged out. Please click the button below to log in.</p>" +
+              "<button onclick=\"window.top.location.href='" + baseUrl + "?v=login'\" style='padding: 10px 20px; font-size: 16px;'>Go to Login.</button>" +
+            "</div>";
+        }
+    }).updateUserCart(selectedImagesData);
+    
+        
+  });
+
+  function extractPhotoId(name) {
+  var match = name.match(/_(\d+)\.jpg$/);
+  return match ? match[1] : null;
+}
+
+/**
+ * 根據目前的照片資料自動生成攝影師篩選選項。
+ * 從全域變數 pageCache[queryKey]（包含照片ID列表）以及 imageCache 中對應的照片名稱，
+ * 按照命名規則 "帽子_衣服_褲子_攝影師_照片id.jpg" 擷取攝影師名稱，並產生唯一選項。
+ */
+function generatePhotographerFilter() {
+  // 檢查是否有 queryKey 及相對應的照片資料
+  if (!window.queryKey || !pageCache[window.queryKey]) {
+    console.warn("No corresponding photo data available. Unable to generate photographer filter options.");
+    return;
+  }
+  
+  // 使用 Set 儲存唯一的攝影師名稱
+  var photographersSet = new Set();
+  var photoIds = pageCache[window.queryKey];
+  photoIds.forEach(function(photoId) {
+    var photoData = imageCache[photoId];
+    if (photoData && photoData.name) {
+      // 按照底線分割照片名稱
+      var parts = photoData.name.split('_');
+      if (parts.length >= 5) { // 確保格式正確
+        var photographer = parts[3].trim();
+        if (photographer) {
+          photographersSet.add(photographer);
+        }
+      }
+    }
+  });
+  
+  // 找到放置攝影師篩選選項的容器
+  var container = document.getElementById("photographerFilterGroup");
+  if (!container) {
+    console.warn("Photographer filter container not found.（ID: photographerFilterGroup）");
+    return;
+  }
+  
+  // 清空舊選項
+  container.innerHTML = "";
+  
+  // 為每個攝影師產生一個 checkbox 選項
+  photographersSet.forEach(function(name) {
+    var label = document.createElement("label");
+    var checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = name;
+    // 如有需要，可調用您現有的 handleCheckboxChange 函數
+    checkbox.addEventListener("change", function(event) {
+      handleCheckboxChange(event, "photographer");
+    });
+    label.appendChild(checkbox);
+    label.appendChild(document.createTextNode(" " + name));
+    container.appendChild(label);
+  });
+}
+
+</script>

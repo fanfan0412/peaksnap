@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <title>歷史訂單紀錄</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f5f5f5;
+        margin-top: 60px;
+        padding: 20px;
+      }
+      h1 {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .order {
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 15px;
+        margin: 10px auto;
+        max-width: 800px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      }
+      .order h2 {
+        margin-top: 0;
+      }
+      .order p {
+        margin: 5px 0;
+      }
+      .order ul {
+        list-style: none;
+        padding: 0;
+      }
+      .order li {
+        border-bottom: 1px solid #eee;
+        padding: 5px 0;
+      }
+      .order li:last-child {
+        border-bottom: none;
+      }
+      a {
+        color: #007bff;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .loading {
+        text-align: center;
+        font-size: 18px;
+        color: #666;
+      }
+      /* 付款教學區塊容器：初始隱藏 */
+      #paymentInstructions {
+        display: none;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+      #paymentInstructions img {
+        max-height: 300px;
+        width: auto;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+      }
+      /* How to Pay 按鈕樣式 */
+      #howToPayButton {
+        display: block;
+        margin: 0 auto 30px auto;
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+    </style>
+    <?!= include("navbar-css"); ?>
+    <?!= include("botbar-css"); ?>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+    
+    <!-- How to Pay 按鈕 -->
+    <button id="howToPayButton">How to Pay</button>
+    <!-- 付款教學區塊 -->
+    <div id="paymentInstructions" class="payment-instructions">
+      <img src="https://theprojectbucket.s3.ap-southeast-2.amazonaws.com/how+to+pay/payment_qrcode.jpg" alt="Payment QR Code">
+      <img src="https://theprojectbucket.s3.ap-southeast-2.amazonaws.com/how+to+pay/payment.jpg" alt="Payment Instruction">
+      <img src="https://theprojectbucket.s3.ap-southeast-2.amazonaws.com/how+to+pay/submit_payment_id.png" alt="Submit Payment ID">
+    </div>
+    
+    <h1>In-progress Orders</h1>
+    <div id="pendingOrdersContainer">
+      <div class="loading">Loading in-progress orders...</div>
+    </div>
+    
+    <h1>Historical Orders</h1>
+    <div id="historicalOrdersFilter" style="margin-bottom: 20px; text-align: center;">
+      <label for="historicalLocationFilterInput">Location:</label>
+      <input type="text" id="historicalLocationFilterInput" placeholder="Enter location">
+      
+      <label for="historicalDateFilterInput">Date:</label>
+      <input type="date" id="historicalDateFilterInput">
+      
+      <label for="historicalStatusFilterSelect">Status:</label>
+      <select id="historicalStatusFilterSelect">
+        <option value="">All</option>
+        <option value="completed">Completed</option>
+        <option value="cancel">Cancel</option>
+      </select>
+      
+      <button onclick="applyHistoricalOrdersFilter()" style="padding: 5px 10px; margin-left: 10px;">Apply Filter</button>
+      <button onclick="clearHistoricalOrdersFilter()" style="padding: 5px 10px; margin-left: 5px;">Clear Filter</button>
+    </div>
+
+    <div id="historyOrdersContainer">
+      <div class="loading">Loading historical orders...</div>
+    </div>
+    <?!= include("botbar"); ?>
+    
+    <script>
+  // 切換付款教學顯示
+  document.getElementById("howToPayButton").addEventListener("click", function() {
+    var instructions = document.getElementById("paymentInstructions");
+    if (instructions.style.display === "none" || instructions.style.display === "") {
+      instructions.style.display = "flex";
+    } else {
+      instructions.style.display = "none";
+    }
+  });
+
+  // 全域變數，用於儲存篩選條件
+  window.historicalLocationFilter = "";
+  window.historicalDateFilter = "";
+  window.historicalStatusFilter = "";
+
+  function applyHistoricalOrdersFilter() {
+    window.historicalLocationFilter = document.getElementById("historicalLocationFilterInput").value.trim();
+    window.historicalDateFilter = document.getElementById("historicalDateFilterInput").value.trim();
+    window.historicalStatusFilter = document.getElementById("historicalStatusFilterSelect").value.trim().toLowerCase();
+    // 重新呼叫 fetchHistoryOrders() 以依照篩選條件重新顯示訂單
+    fetchHistoryOrders();
+  }
+
+  function clearHistoricalOrdersFilter() {
+    document.getElementById("historicalLocationFilterInput").value = "";
+    document.getElementById("historicalDateFilterInput").value = "";
+    document.getElementById("historicalStatusFilterSelect").value = "";
+    window.historicalLocationFilter = "";
+    window.historicalDateFilter = "";
+    window.historicalStatusFilter = "";
+    fetchHistoryOrders();
+  }
+
+  // 從 localStorage 中取得買家名稱
+  var buyerName = localStorage.getItem("userName") || "";
+  
+  /**
+   * 計算截止日期：下單日期 + 7天，時間統一為 00:00。
+   * 假設下單日期字串格式為 "yyyy-MM-dd HH:mm:ss"
+   */
+  function computeDeadline(orderDateStr) {
+    if (!orderDateStr) return "";
+    // 直接將字串轉換成 Date 物件
+    var orderDate = new Date(orderDateStr);
+    if (isNaN(orderDate)) return "";
+    
+    // 將時間設為當天零點
+    orderDate.setHours(0, 0, 0, 0);
+    // 加 7 天
+    orderDate.setDate(orderDate.getDate() + 7);
+    
+    // 格式化為 "yyyy-MM-dd 00:00"
+    var yyyy = orderDate.getFullYear();
+    var mm = String(orderDate.getMonth() + 1).padStart(2, '0');
+    var dd = String(orderDate.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd} 00:00`;
+  }
+
+  
+/**
+ * 顯示訂單的通用函數
+ * @param {HTMLElement} container - 顯示訂單的容器
+ * @param {Object} ordersObj - 訂單記錄物件
+ * @param {string} sortByField - 排序依據的日期欄位 ("order_date" 或 "confirm_date")
+ * @param {string} fallbackText - 無訂單時的提示文字
+ */
+function displayOrders(container, ordersObj, sortByField, fallbackText) {
+  container.innerHTML = "";
+  var orderEntries = Object.keys(ordersObj).map(function(orderId) {
+    return { orderId: orderId, order: ordersObj[orderId] };
+  });
+  
+  // 若為歷史訂單（使用 order_date 排序），依照狀態進行篩選（若有設置狀態篩選）
+  if (sortByField === "order_date") {
+    var historicalStatusFilter = window.historicalStatusFilter || "";
+    if (historicalStatusFilter) {
+      orderEntries = orderEntries.filter(function(entry) {
+        return entry.order.status && entry.order.status.toLowerCase() === historicalStatusFilter;
+      });
+    }
+  }
+  
+  // 若同時設置了 location 或日期篩選，根據訂單明細進行過濾（適用於歷史訂單）
+  if (sortByField === "order_date") {
+    var historicalLocationFilter = window.historicalLocationFilter || "";
+    var historicalDateFilter = window.historicalDateFilter || "";
+    if (historicalLocationFilter || historicalDateFilter) {
+      orderEntries = orderEntries.filter(function(entry) {
+        if (entry.order.details && entry.order.details.length > 0) {
+          return entry.order.details.some(function(detail) {
+            var match = true;
+            if (historicalLocationFilter) {
+              match = match && detail.location && detail.location.toLowerCase().includes(historicalLocationFilter.toLowerCase());
+            }
+            if (historicalDateFilter) {
+              // 假設日期格式一致
+              match = match && detail.photo_date && detail.photo_date === historicalDateFilter;
+            }
+            return match;
+          });
+        }
+        return false;
+      });
+    }
+  }
+  
+  // 排序：依據 sortByField 進行降序排序
+  orderEntries.sort(function(a, b) {
+    var dateA = a.order[sortByField] ? new Date(a.order[sortByField]) : new Date(0);
+    var dateB = b.order[sortByField] ? new Date(b.order[sortByField]) : new Date(0);
+    return dateB - dateA;
+  });
+  
+  if (orderEntries.length === 0) {
+    container.textContent = fallbackText;
+    return;
+  }
+  
+  // 設定日期標籤：
+  // 如果 sortByField 是 "order_date" 則顯示 "Order Date"，否則顯示 "Confirmed Date"
+  var dateLabel = (sortByField === "order_date") ? "Order Date" : "Confirmed Date";
+  
+  orderEntries.forEach(function(entry) {
+    var orderId = entry.orderId;
+    var order = entry.order;
+    var orderDiv = document.createElement("div");
+    orderDiv.className = "order";
+    
+    // 訂單標題
+    var header = document.createElement("h2");
+    header.textContent = "order id：" + orderId;
+    orderDiv.appendChild(header);
+    
+    // 訂單資訊區
+    var infoDiv = document.createElement("div");
+    // 對於歷史訂單我們以 order_date 為顯示日期
+    var displayDate = (sortByField === "order_date") ? (order.order_date || "") : (order.confirm_date || "");
+    infoDiv.innerHTML = "<p>" + dateLabel + "：" + displayDate + "</p>" +
+                        "<p>cost：" + parseFloat(order.total_price).toFixed(2) + " USD</p>" +
+                        "<p>Free Quota Used：" + order.quota_used + " pic(s)</p>" +
+                        "<p>download folder site：<a href='" + order.download_url + "' target='_blank'>download</a></p>";
+    // 顯示訂單狀態（若存在）
+    if (order.status) {
+      var statusPara = document.createElement("p");
+      statusPara.textContent = "Status: " + order.status;
+      infoDiv.appendChild(statusPara);
+    }
+    orderDiv.appendChild(infoDiv);
+    
+    // 若是進行中訂單（sortByField === "order_date" 且尚未有狀態，即 pending），
+    // 顯示截止日期與付款 ID 輸入區
+    if (sortByField === "order_date" && (!order.status || order.status.toLowerCase() === "pending")) {
+      var deadline = computeDeadline(order.order_date);
+      var deadlinePara = document.createElement("p");
+      deadlinePara.textContent = "Deadline: " + deadline;
+      orderDiv.appendChild(deadlinePara);
+      
+      var paymentDiv = document.createElement("div");
+      paymentDiv.style.marginTop = "10px";
+      
+      var paymentInput = document.createElement("input");
+      paymentInput.type = "text";
+      paymentInput.id = "paymentInput_" + orderId;
+      
+      // 從訂單資料中取付款ID，可能的欄位名稱為 payment_id 或 paument_id
+      var currentPaymentId = (order.payment_id || order.paument_id || "").trim();
+      
+      if (currentPaymentId !== "") {
+        paymentInput.value = currentPaymentId;
+        paymentInput.disabled = true;
+        
+        var modifyButton = document.createElement("button");
+        modifyButton.textContent = "Modify Payment ID";
+        modifyButton.addEventListener("click", function() {
+          paymentInput.disabled = false;
+          paymentInput.focus();
+          modifyButton.style.display = "none";
+          submitButton.style.display = "inline-block";
+        });
+        paymentDiv.appendChild(paymentInput);
+        paymentDiv.appendChild(modifyButton);
+        
+        var submitButton = document.createElement("button");
+        submitButton.textContent = "Submit Payment ID";
+        submitButton.style.display = "none";
+        submitButton.addEventListener("click", function() {
+          submitPaymentId(orderId);
+        });
+        paymentDiv.appendChild(submitButton);
+      } else {
+        paymentInput.placeholder = "Enter Payment ID";
+        paymentDiv.appendChild(paymentInput);
+        var submitButton = document.createElement("button");
+        submitButton.textContent = "Submit Payment ID";
+        submitButton.addEventListener("click", function() {
+          submitPaymentId(orderId);
+        });
+        paymentDiv.appendChild(submitButton);
+      }
+      orderDiv.appendChild(paymentDiv);
+    }
+    
+    // 顯示訂單明細
+    if (order.details && order.details.length > 0) {
+      var detailHeader = document.createElement("h3");
+      detailHeader.textContent = "order detail：";
+      orderDiv.appendChild(detailHeader);
+      
+      var detailList = document.createElement("ul");
+      order.details.forEach(function(detail) {
+        var li = document.createElement("li");
+        li.textContent = "photo ID：" + detail.photo_id + "，cost：" + parseFloat(detail.price).toFixed(2) + " USD" +
+                         "，location：" + (detail.location || "N/A") +
+                         "，date：" + (detail.photo_date || "N/A");
+        detailList.appendChild(li);
+      });
+      orderDiv.appendChild(detailList);
+    }
+    
+    container.appendChild(orderDiv);
+  });
+}
+  
+  // 送出付款ID的函數
+  function submitPaymentId(orderId) {
+    var inputElem = document.getElementById("paymentInput_" + orderId);
+    var paymentId = inputElem.value.trim();
+    if (!paymentId) {
+      alert("Please enter the payment ID.");
+      return;
+    }
+    inputElem.disabled = true;
+    
+    google.script.run.withSuccessHandler(function(result) {
+      alert(result.message);
+      if (!result.success) {
+        inputElem.disabled = false;
+      }
+    }).updatePaymentId(orderId, paymentId);
+  }
+  
+  // 從後端更新進行中訂單（pendingOrders）
+  function fetchPendingOrders() {
+    var pendingContainer = document.getElementById("pendingOrdersContainer");
+    pendingContainer.innerHTML = '<div class="loading">Loading in-progress orders...</div>';
+    google.script.run.withSuccessHandler(function(pendingOrders) {
+      console.log(pendingOrders);
+      if (pendingOrders && Object.keys(pendingOrders).length > 0) {
+        displayOrders(pendingContainer, pendingOrders, "order_date", "No in-progress order records.");
+      } else {
+        pendingContainer.textContent = "No in-progress order records.";
+      }
+    }).getPendingOrdersByBuyer(buyerName);
+  }
+  
+  // 從後端更新歷史訂單（historyOrders）
+  function fetchHistoryOrders() {
+    var historyContainer = document.getElementById("historyOrdersContainer");
+    // 先從 localStorage 顯示已有資料（如果有）
+    var localHistory = localStorage.getItem("historyOrders");
+    if (localHistory) {
+      displayOrders(historyContainer, JSON.parse(localHistory), "order_date", "No historical order records.");
+    } else {
+      historyContainer.innerHTML = '<div class="loading">Loading historical orders...</div>';
+    }
+    
+    // 先取得已完成訂單
+    google.script.run.withSuccessHandler(function(completedOrders) {
+      // 再取得已取消訂單
+      google.script.run.withSuccessHandler(function(cancelledOrders) {
+        // 將兩者合併 (以 cancelledOrders 覆蓋相同的 key, 可根據需求進行調整)
+        var allOrders = Object.assign({}, completedOrders, cancelledOrders);
+        localStorage.setItem("historyOrders", JSON.stringify(allOrders));
+        // 顯示訂單，這裡以 order_date 作為排序與顯示依據
+        displayOrders(historyContainer, allOrders, "order_date", "No historical order records.");
+      }).getCancelledOrdersByBuyer(buyerName);
+    }).getHistoryOrdersByBuyer(buyerName);
+  }
+
+  
+  document.addEventListener("DOMContentLoaded", function(){
+    if (!buyerName) {
+      let baseUrl = localStorage.getItem("baseUrl");
+      document.documentElement.innerHTML = 
+            "<div style='text-align: center; margin-top: 20%; font-family: Arial, sans-serif;'>" +
+              "<p>Not logged in yet. Please click the button below to log in.</p>" +
+              "<button onclick=\"window.top.location.href='" + baseUrl + "?v=login'\" style='padding: 10px 20px; font-size: 16px;'>Go to Login.</button>" +
+            "</div>";
+      return;
+    }
+    fetchPendingOrders();
+    fetchHistoryOrders();
+  });
+</script>
+
+  </body>
+</html>

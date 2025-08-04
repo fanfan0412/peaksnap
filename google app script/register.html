@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <title>註冊頁面</title>
+    <?!= include("navbar-css"); ?>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f5f5f5;
+        margin: 0;
+        padding-top: 60px; /* 預留導覽欄高度 */
+      }
+      #registrationContainer {
+        max-width: 600px;
+        margin: 20px auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      }
+      #registrationTabs {
+        display: flex;
+        justify-content: space-around;
+        margin-bottom: 20px;
+      }
+      #registrationTabs button {
+        flex: 1;
+        padding: 10px;
+        font-size: 16px;
+        border: none;
+        background: #007bff;
+        color: #fff;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+      #registrationTabs button.active {
+        background: #0056b3;
+      }
+      form {
+        display: none;
+        margin-top: 20px;
+      }
+      form.active {
+        display: block;
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+      }
+      input[type="text"],
+      input[type="email"],
+      textarea {
+        width: 100%;
+        padding: 8px;
+        margin-bottom: 15px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 100px;
+      }
+      .email-group {
+        display: flex;
+        align-items: center;
+      }
+      .email-group input {
+        flex: 1;
+        width: auto;
+        margin-bottom: 15px;
+      }
+      .email-group span {
+        margin-left: 5px;
+        font-size: 16px;
+      }
+      .submit-btn {
+        padding: 10px 20px;
+        background-color: #28a745;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+        transition: background 0.3s;
+      }
+      .submit-btn:hover {
+        background-color: #218838;
+      }
+      #announcement {
+        background: #f0f0f0;
+        border: 1px solid #ccc;
+        padding: 10px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        color: #333;
+      }
+      #registerResult {
+        margin-top: 10px;
+        font-weight: bold;
+        text-align: center;
+      }
+      /* 共用 reCAPTCHA widget */
+      .g-recaptcha {
+        margin: 20px 0;
+        text-align: center;
+      }
+      /* 自動跳轉提示區（已移除自動導向） */
+      #redirectInfo {
+        background: #fff;
+        border-bottom: 1px solid #ccc;
+        padding: 10px;
+        text-align: center;
+        font-size: 16px;
+        color: #333;
+      }
+      .spinner {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #007bff;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin: 20px auto;
+      }
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+
+      button:disabled,
+      input:disabled,
+      .submit-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        background-color: #ccc; /* 可視需求調整 */
+      }
+    </style>
+    <?!= include("botbar-css"); ?>
+    <!-- 載入 Google reCAPTCHA API -->
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+
+    <!-- 註冊頁面主要容器 -->
+    <div id="registrationContainer">
+      <!-- 切換按鈕 -->
+      <div id="registrationTabs">
+        <button id="normalUserTab" class="active" onclick="showNormalUserForm()">user register</button>
+        <button id="photographerTab" onclick="showPhotographerForm()">photographer register</button>
+      </div>
+      
+      <!-- 用戶註冊表單 -->
+      <form id="normalUserForm" class="active">
+        <h2>User Register</h2>
+        <label for="normalUserName">Username：</label>
+        <input type="text" id="normalUserName" placeholder="Please enter your username" required>
+        <label for="normalUserEmail">Email：</label>
+        <div class="email-group">
+          <input type="text" id="normalUserEmail" placeholder="example" required>
+          <span>@gmail.com</span>
+        </div>
+        <!-- 新增邀請碼欄位，若 URL 帶入邀請碼則自動填入且設為唯讀 -->
+        <label for="normalInvitationCode">Invitation Code (Optional):</label>
+        <input type="text" id="normalInvitationCode" placeholder="Enter invitation code (if any)">
+        
+        <button id="registerUserBtn" type="button" class="submit-btn" onclick="registerUser()">Register</button>
+      </form>
+      
+      <!-- 攝影師註冊表單 -->
+      <form id="photographerForm">
+        <h2>Photographer Register</h2>
+        <label for="photoUserName">Username：</label>
+        <input type="text" id="photoUserName" placeholder="Please enter your username" required>
+        <label for="photoUserEmail">Email：</label>
+        <div class="email-group">
+          <input type="text" id="photoUserEmail" placeholder="example" required>
+          <span>@gmail.com</span>
+        </div>
+        <!-- 新增邀請碼欄位，若 URL 帶入邀請碼則自動填入且設為唯讀 -->
+        <label for="photoInvitationCode">Invitation Code (Optional):</label>
+        <input type="text" id="photoInvitationCode" placeholder="Enter invitation code (if any)">
+        
+        <label for="photographerPublicNameInput">Photographer nickname (for public)：</label>
+        <input type="text" id="photographerPublicNameInput" placeholder="Please enter your photographer nickname (English letters and numbers only)" required pattern="[A-Za-z0-9]+">
+        <span id="photographerNameError" style="color: red; display: none;">Only English letters and numbers are allowed.</span>
+
+        <label for="photoResume">Introduce：</label>
+        <textarea id="photoResume" placeholder="Please enter your introduction" required></textarea>
+        <!-- 告知事項 -->
+        <div id="announcement">
+          <p>Note: After registration, a verification email will be sent. Please complete the verification by clicking the link in the email. If verification fails, please register again.</p>
+        </div>
+        <button id="registerPhotographerBtn" type="button" class="submit-btn" onclick="registerPhotographer()">Register</button>
+      </form>
+      
+      <!-- 共用 reCAPTCHA widget -->
+      <div class="g-recaptcha" data-sitekey="6LeH_NIqAAAAAONhmrsFPlf_dcbU5l-ydsgJ5Jrg"></div>
+      
+      <p id="registerResult"></p>
+    </div>
+    <?!= include("botbar"); ?>
+    
+    <script>
+      // 表單切換
+      function showNormalUserForm() {
+        document.getElementById("normalUserTab").classList.add("active");
+        document.getElementById("photographerTab").classList.remove("active");
+        document.getElementById("normalUserForm").classList.add("active");
+        document.getElementById("photographerForm").classList.remove("active");
+      }
+      
+      function showPhotographerForm() {
+        document.getElementById("photographerTab").classList.add("active");
+        document.getElementById("normalUserTab").classList.remove("active");
+        document.getElementById("photographerForm").classList.add("active");
+        document.getElementById("normalUserForm").classList.remove("active");
+      }
+      
+      // 普通用戶註冊
+      function registerUser() {
+        const registerUserBtn = document.getElementById("registerUserBtn");
+        registerUserBtn.disabled = true;
+        
+        const userName = document.getElementById("normalUserName").value.trim();
+        let localEmail = document.getElementById("normalUserEmail").value.trim();
+        if (localEmail.indexOf("@") !== -1) {
+          localEmail = localEmail.split("@")[0];
+        }
+        const userEmail = localEmail + "@gmail.com";
+        const invitationCode = document.getElementById("normalInvitationCode").value.trim();
+        const registerResult = document.getElementById("registerResult");
+        const recaptchaResponse = grecaptcha.getResponse();
+        
+        if (!userName || !localEmail) {
+          registerResult.textContent = "Please enter a valid name and email";
+          registerResult.style.color = "red";
+          registerUserBtn.disabled = false;
+          return;
+        }
+        if (!recaptchaResponse) {
+          registerResult.textContent = "Please complete the robot verification";
+          registerResult.style.color = "red";
+          registerUserBtn.disabled = false;
+          return;
+        }
+        
+        registerResult.innerHTML = '<div class="spinner"></div>';
+        
+        google.script.run
+          .withSuccessHandler(function(result) {
+            registerResult.innerHTML = "";
+            if (result.success) {
+              registerResult.textContent = result.message;
+              registerResult.style.color = "green";
+            } else {
+              registerResult.textContent = result.message;
+              registerResult.style.color = "red";
+              registerUserBtn.disabled = false;
+            }
+          })
+          .withFailureHandler(function(error) {
+            registerResult.innerHTML = "";
+            registerResult.textContent = "Server error, please try again later";
+            registerResult.style.color = "red";
+            console.error(error);
+            registerUserBtn.disabled = false;
+          })
+          .registerUserWithRecaptchaUnified(userName, userEmail, recaptchaResponse, "", "", invitationCode);
+      }
+      
+      // 攝影師註冊
+      function registerPhotographer() {
+        const registerPhotographerBtn = document.getElementById("registerPhotographerBtn");
+        registerPhotographerBtn.disabled = true;
+        
+        const userName = document.getElementById("photoUserName").value.trim();
+        let localEmail = document.getElementById("photoUserEmail").value.trim();
+        if (localEmail.indexOf("@") !== -1) {
+          localEmail = localEmail.split("@")[0];
+        }
+        const userEmail = localEmail + "@gmail.com";
+        const invitationCode = document.getElementById("photoInvitationCode").value.trim();
+        const photographerPublicName = document.getElementById("photographerPublicNameInput").value.trim();
+        const resume = document.getElementById("photoResume").value.trim();
+        const registerResult = document.getElementById("registerResult");
+        const recaptchaResponse = grecaptcha.getResponse();
+        
+        if (!userName || !localEmail || !photographerPublicName || !resume) {
+          registerResult.textContent = "Please fill in all required fields";
+          registerResult.style.color = "red";
+          registerPhotographerBtn.disabled = false;
+          return;
+        }
+        if (!recaptchaResponse) {
+          registerResult.textContent = "Please complete the robot verification";
+          registerResult.style.color = "red";
+          registerPhotographerBtn.disabled = false;
+          return;
+        }
+        
+        registerResult.innerHTML = '<div class="spinner"></div>';
+        
+        google.script.run
+          .withSuccessHandler(function(result) {
+            registerResult.innerHTML = "";
+            if (result.success) {
+              registerResult.textContent = result.message;
+              registerResult.style.color = "green";
+              // 登入成功後僅顯示成功訊息，不自動跳轉
+            } else {
+              registerResult.textContent = result.message;
+              registerResult.style.color = "red";
+              registerPhotographerBtn.disabled = false;
+            }
+          })
+          .withFailureHandler(function(error) {
+            registerResult.innerHTML = "";
+            registerResult.textContent = "Server error, please try again later";
+            registerResult.style.color = "red";
+            console.error(error);
+            registerPhotographerBtn.disabled = false;
+          })
+          .registerUserWithRecaptchaUnified(userName, userEmail, recaptchaResponse, photographerPublicName, resume, invitationCode);
+      }
+      
+      // 新增：讀取 URL 中 invitedBy 參數，自動填入邀請碼欄位並設為唯讀
+      function getQueryParam(param) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(param);
+      }
+      
+      document.getElementById("photographerPublicNameInput").addEventListener("input", function(){
+        var inputValue = this.value;
+        var errorSpan = document.getElementById("photographerNameError");
+        var submitButton = document.getElementById("registerPhotographerBtn");
+        // 如果輸入值符合規則且不為空
+        if (/^[A-Za-z0-9]+$/.test(inputValue)) {
+          errorSpan.style.display = "none";
+          submitButton.disabled = false;
+        } else {
+          errorSpan.style.display = "block";
+          submitButton.disabled = true;
+        }
+      });
+
+      document.addEventListener("DOMContentLoaded", function() {
+        var buyerName = localStorage.getItem("userName") || "";
+        if (buyerName) {
+          let baseUrl = localStorage.getItem("baseUrl");
+          document.documentElement.innerHTML = 
+                "<div style='text-align: center; margin-top: 20%; font-family: Arial, sans-serif;'>" +
+                  "<p>You are logged in. Please click the button below to go to the homepage.</p>" +
+                  "<button onclick=\"window.top.location.href='" + baseUrl + "?v=home'\" style='padding: 10px 20px; font-size: 16px;'>Go to Homepage.</button>" +
+                "</div>";
+          return;
+        }
+        // 從模板中讀取 invitedBy 值（透過 doGet() 傳入）
+        var invitedBy = "<?= invitedBy ?>";
+        if (invitedBy) {
+          var normalInvInput = document.getElementById("normalInvitationCode");
+          var photoInvInput = document.getElementById("photoInvitationCode");
+          if (normalInvInput) {
+            normalInvInput.value = invitedBy;
+            normalInvInput.setAttribute("readonly", true);
+          }
+          if (photoInvInput) {
+            photoInvInput.value = invitedBy;
+            photoInvInput.setAttribute("readonly", true);
+          }
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,589 @@
+<style>
+/* 公用樣式 */
+body {
+  font-family: Arial, sans-serif;
+  background: #f5f5f5;
+  margin: 0;
+  padding-top: 70px; /* 預留導覽欄高度 */
+  padding-bottom: 60px; /* 預留底部欄高度 */
+}
+.hidden {
+  display: none;
+}
+
+/* 挑選頁面相關 */
+#imageList, #searchImageList {
+  list-style-type: none;
+  display: flex;
+  flex-wrap: wrap;
+}
+#imageList li, #searchImageList li {
+  margin: 10px;
+  list-style: none;
+  text-align: center;
+  position: relative;
+  width: 30%;
+}
+img {
+  width: 300px;
+  height: auto;
+  display: flex;
+  margin: 0 auto;
+}
+.remove-button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background-color: red;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+/* 放大照片模態對話框背景 */
+#imageModal {
+  position: fixed;
+  z-index: 999;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: none;
+}
+
+/* 修改後的模態對話框圖片樣式，使用 absolute 定位並置中 */
+#modalImage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: fit-content;
+  height: fit-content;
+}
+
+/* 關閉按鈕 */
+#modalClose {
+  position: absolute;
+  top: 20px;
+  right: 35px;
+  color: #fff;
+  font-size: 40px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+
+/* 購物車與加載 */
+#cart {
+  position: static;
+  background-color: #FFA500;
+  padding: 15px;
+  border-radius: 10px;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  text-align: center;
+}
+#cartItems {
+  position: fixed;
+  bottom: 80px;
+  right: 10px;
+  background-color: #fff;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  padding: 10px;
+  width: 300px;
+  display: none;
+  max-height: 300px;
+  overflow-y: auto;
+}
+#cartItems img {
+  width: 100px;
+  height: auto;
+  margin-bottom: 5px;
+}
+#cartItems div {
+  margin-bottom: 10px;
+  position: relative;
+}
+#loading {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 24px;
+  color: #FFA500;
+}
+#loading .spinner {
+  border: 8px solid #f3f3f3;
+  border-top: 8px solid #FFA500;
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+#pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 20px;
+}
+#pagination button {
+  margin: 0 10px;
+  padding: 5px 10px;
+  font-size: 16px;
+}
+#pagination select {
+  padding: 5px;
+  font-size: 16px;
+}
+
+/* 模態對話框 */
+#disclaimerModal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+#disclaimerContent {
+  background-color: white;
+  padding: 20px;
+  width: 80%;
+  max-width: 500px;
+  text-align: center;
+  border-radius: 10px;
+  position: relative;
+}
+#disclaimerText {
+  max-height: 200px;
+  overflow-y: auto;
+  text-align: left;
+  margin-bottom: 20px;
+  padding: 10px;
+  border: 1px solid #ccc;
+}
+#agreeButton {
+  background-color: #FF8C00;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  margin-top: 20px;
+  cursor: pointer;
+  border-radius: 5px;
+  font-weight: bold;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.logout-button {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background-color: gray;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.logout-button:hover {
+  background-color: darkgray;
+}
+#countdown {
+  font-size: 14px;
+  color: #FF8C00;
+  margin-top: 10px;
+}
+#userInfo {
+  margin-top: 20px;
+  text-align: left;
+}
+
+/* 查詢區與表單元件 */
+.query-card {
+  background-color: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 25px;
+  margin: 20px 0;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+}
+.query-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 15px;
+  border-bottom: 2px solid #007BFF;
+  padding-bottom: 5px;
+}
+.query-body {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.query-label {
+  font-size: 16px;
+  color: #555;
+}
+.query-input, .query-select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 16px;
+  transition: border-color 0.3s ease;
+}
+.query-input:focus, .query-select:focus {
+  border-color: #007BFF;
+  outline: none;
+}
+.query-btn, .query-toggle-btn {
+  background-color: #007BFF;
+  color: #fff;
+  padding: 12px 25px;
+  border: none;
+  border-radius: 4px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+}
+.query-btn:hover, .query-toggle-btn:hover {
+  background-color: #0056b3;
+  transform: scale(1.03);
+}
+
+/* 透過 ID 查詢區 */
+.id-query-container {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.query-input-area {
+  flex: 1;
+}
+.query-output-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  min-height: 150px;
+}
+
+/* 搜尋選項 */
+.search-options {
+  background: #f9f9f9;
+  padding: 20px;
+  border-radius: 4px;
+  margin-top: 10px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+}
+.option-item {
+  margin-bottom: 15px;
+}
+
+/* Filter 與顯示照片數量，同一橫排 */
+.filter-and-images {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+.photos-per-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.photos-per-page .query-input {
+  width: 80px;
+  margin-right: 10px;
+}
+
+/* Filter 展開內容 */
+.filter-expandable-section {
+  display: none;
+  margin-top: 20px;
+  border: 1px solid #ccc;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+.filter-sections-container {
+  display: flex;
+  justify-content: space-between;
+}
+.filter-section {
+  flex: 1;
+  margin-right: 10px;
+}
+.filter-section:last-child {
+  margin-right: 0;
+}
+.filter-section h3 {
+  margin-bottom: 10px;
+}
+.filter-checkbox-group label {
+  display: block;
+}
+.filter-expand-button {
+  padding: 10px 20px;
+  background-color: #007BFF;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.filter-expand-button:hover {
+  background-color: #0056b3;
+}
+.filter-apply-container {
+  text-align: right;
+  margin-top: 10px;
+}
+.filter-apply-button {
+  padding: 10px 20px;
+  background-color: #28a745;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.3s ease;
+}
+.filter-apply-button:hover {
+  background-color: #218838;
+}
+
+/* 日期與地點查詢區 */
+#dateLocationQuery .query-body {
+  /* 保持與上方通用樣式一致 */
+}
+
+/* 照片預覽標題與目前日期／地點資訊（同一橫排） */
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.preview-header h1 {
+  margin: 0;
+  font-size: 28px;
+  color: #333;
+}
+.current-date-location {
+  font-size: 18px;
+  color: #666;
+}
+
+/* 照片預覽區 */
+.photo-preview-container {
+  display: flex;
+  gap: 30px;
+  margin-top: 20px;
+}
+.preview-area {
+  flex: 1;
+}
+
+/* 確認頁面 */
+#confirmationPage {
+  background: #fff;
+  width: 100%;
+  max-width: 1200px;
+  margin: 20px auto;
+  padding: 30px;
+  box-sizing: border-box;
+  display: none;
+}
+#confirmationPage h1 {
+  text-align: center;
+  font-size: 32px;
+  margin-bottom: 20px;
+  color: #333;
+}
+#confirmationList {
+  list-style-type: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 20px;
+  padding: 0;
+  margin: 20px 0;
+}
+#confirmationList li {
+  background: #f9f9f9;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 15px;
+  box-sizing: border-box;
+  flex: 1 1 calc(25% - 40px);
+  max-width: 250px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+#confirmationList li img {
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
+  object-fit: cover;
+  margin-bottom: 10px;
+}
+#confirmationList li p {
+  margin: 5px 0;
+  font-size: 18px;
+  color: #555;
+}
+#totalPrice {
+  text-align: right;
+  font-size: 22px;
+  font-weight: bold;
+  color: #333;
+  margin: 20px 0;
+}
+#confirmationPage button {
+  background-color: #007bff;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 10px 20px;
+  font-size: 16px;
+  cursor: pointer;
+  margin: 10px 5px 0;
+  transition: background-color 0.3s, transform 0.2s;
+}
+#confirmationPage button:hover {
+  background-color: #0056b3;
+  transform: scale(1.05);
+}
+#confirmationPage #loading {
+  text-align: center;
+  margin-top: 20px;
+}
+#confirmationList .remove-button {
+  position: absolute !important;
+  top: 5px !important;
+  right: 5px !important;
+  background-color: red !important;
+  color: white !important;
+  border: none !important;
+  border-radius: 50% !important;
+  width: 25px !important;
+  height: 25px !important;
+  cursor: pointer !important;
+  font-weight: bold !important;
+  font-size: 16px !important;
+  line-height: 25px !important;
+  text-align: center !important;
+  padding: 0 !important;
+}
+
+/* 訂單與提交 */
+#backToPreselectionBtn {
+  background-color: #ffffff;
+  border: 2px solid #007bff;
+  color: #007bff;
+  font-size: 24px;
+  font-weight: bold;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+#backToPreselectionBtn:hover {
+  background-color: #007bff;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+#orderContainer {
+  position: fixed;
+  bottom: 50px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#submitOrderButton {
+  position: static;
+  background-color: #28a745;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 10px 20px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+}
+#submitOrderButton:hover {
+  background-color: #218838;
+  transform: scale(1.05);
+}
+
+/* 自訂表單元件 */
+.custom-select, .custom-input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.custom-btn {
+  background-color: #28a745;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+.custom-btn:hover {
+  background-color: #218838;
+}
+
+/* 訂單提交 Loading 動畫 */
+#orderSubmissionLoading {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+#orderSubmissionLoading .order-spinner {
+  border: 6px solid #e0e0e0; /* 較淺的灰色背景 */
+  border-top: 6px solid #ff4500; /* 橙紅色旋轉部分 */
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  animation: orderSpin 0.8s linear infinite;
+  margin: 0 auto 10px;
+}
+
+@keyframes orderSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+#orderSubmissionLoading p {
+  font-size: 18px;
+  color: #ff4500;
+}
+</style>

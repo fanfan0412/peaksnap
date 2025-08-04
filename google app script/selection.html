@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peaksnap</title>
+    <?!= include("page-css"); ?>
+    <?!= include("navbar-css"); ?>
+    <?!= include("botbar-css"); ?>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+
+
+    <!-- 聲明對話框 -->
+    <div id="disclaimerModal">
+      <div id="disclaimerContent">
+        <h2>Peaksnap Customer Agreement</h2>
+        <div id="disclaimerText">
+          <p>Before using this website, please read the following disclaimer. By continuing to use the site, you agree to these terms.</p>
+          <ul>
+            <li>This website is for personal use only.</li>
+            <li>Copyright for the photos belongs to the original photographers. Commercial use without permission is prohibited.</li>
+            <li>You must agree to our privacy policy and data protection terms.</li>
+            <li>Users must agree to comply with relevant legal regulations.</li>
+            <li>This website reserves the right to update and modify its content.</li>
+          </ul>
+        </div>
+
+        <!-- 用戶信息顯示區域 -->
+        <div id="userInfo">
+          <label for="userEmail">Email:</label>
+          <input type="email" id="userEmail" name="userEmail" placeholder="please enter your email" readonly><br><br>
+          <label for="userName">Username:</label>
+          <input type="text" id="userName" name="userName" placeholder="please enter your username" readonly>
+        </div>
+
+        <button id="agreeButton" onclick="hideDisclaimer()">I agree</button>
+        <div id="countdown">Please wait 5 sec...</div>
+        
+        <!-- 新增的灰色按鈕，位於左下角 -->
+        <button id="logoutFromModal" class="logout-button">Not you?</button>
+      </div>
+    </div>
+
+    <!-- 照片挑选页面 -->
+    <div id="selectionPage" >
+      <div class="title-container" style="display: flex; align-items: center; justify-content: space-between;">
+        <button id="backToPreselectionBtn">
+          Back to select date and location
+        </button>
+      </div>
+
+      <!-- 透過 ID 查詢區 -->
+      <section id="idQuery" class="query-card">
+        <h2 class="query-title">Search for photos by ID</h2>
+        <div class="id-query-container">
+          <!-- 左側：查詢輸入區 -->
+          <div class="query-input-area">
+            <label for="photoIdInput" class="query-label">Photo ID:</label>
+            <input type="text" id="photoIdInput" class="query-input" placeholder="Please enter the photo ID.">
+            <button onclick="searchPhotoById()" class="query-btn">Search</button>
+          </div>
+          <!-- 右側：查詢結果輸出區（不含虛線邊框） -->
+          <div class="query-output-area" id="searchImageList">
+            <!-- 查詢結果的圖片會動態插入在此 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 日期與地點查詢區 -->
+      <section id="dateLocationQuery" class="query-card">
+        <h2 class="query-title">Search for photos by date and location</h2>
+        <div class="query-body">
+          <button id="toggleSearchOptions" class="query-toggle-btn" onclick="toggleSearchOptions()">Display search options</button>
+          <div id="searchOptions" class="search-options" style="display: none;">
+            <div class="option-item">
+              <label for="locationSelect" class="query-label">location:</label>
+              <select id="locationSelect" class="query-select">
+                <option value="" disabled selected>please select</option>
+                <? for (var loc in location) { ?>
+                  <option value="<?= loc ?>"><?= loc ?></option>
+                <? } ?>
+              </select>
+            </div>
+            <div class="option-item">
+              <label for="dateInput" class="query-label">date:</label>
+              <input type="date" id="dateInput" class="query-input">
+            </div>
+            <div class="option-item">
+              <button onclick="loadImages(true)" class="query-btn">Search</button>
+            </div>
+          </div>
+          
+          <!-- Filter 與顯示照片數量設定，調整為同一橫排 -->
+          <div class="filter-and-images">
+            <div class="photos-per-page">
+              <label for="imagesPerPageInput" class="query-label">Number of photos per page:</label>
+              <input type="number" id="imagesPerPageInput" class="query-input" min="1" value="50">
+              <button onclick="updateImagesPerPage()" class="query-btn">update</button>
+            </div>
+            <button class="filter-expand-button" onclick="toggleSection()">filter</button>
+          </div>
+          
+          <!-- Filter 展開內容 -->
+          <div class="filter-expandable-section" id="expandableSection">
+            <div class="filter-sections-container">
+              <div class="filter-section">
+                <h3>photographer</h3>
+                <div id="photographerFilterGroup" class="filter-checkbox-group">
+                </div>
+              </div>
+              <div class="filter-section">
+                <h3>helmet</h3>
+                <div class="filter-checkbox-group">
+                  <label><input type="checkbox"> white</label>
+                  <label><input type="checkbox"> black</label>
+                  <label><input type="checkbox"> red</label>
+                  <label><input type="checkbox"> orange</label>
+                  <label><input type="checkbox"> yellow</label>
+                  <label><input type="checkbox"> green</label>
+                  <label><input type="checkbox"> blue</label>
+                  <label><input type="checkbox"> purple</label>
+                </div>
+              </div>
+              <div class="filter-section">
+                <h3>jacket</h3>
+                <div class="filter-checkbox-group">
+                  <label><input type="checkbox"> white</label>
+                  <label><input type="checkbox"> black</label>
+                  <label><input type="checkbox"> red</label>
+                  <label><input type="checkbox"> orange</label>
+                  <label><input type="checkbox"> yellow</label>
+                  <label><input type="checkbox"> green</label>
+                  <label><input type="checkbox"> blue</label>
+                  <label><input type="checkbox"> purple</label>
+                </div>
+              </div>
+              <div class="filter-section">
+                <h3>pants</h3>
+                <div class="filter-checkbox-group">
+                  <label><input type="checkbox"> white</label>
+                  <label><input type="checkbox"> black</label>
+                  <label><input type="checkbox"> red</label>
+                  <label><input type="checkbox"> orange</label>
+                  <label><input type="checkbox"> yellow</label>
+                  <label><input type="checkbox"> green</label>
+                  <label><input type="checkbox"> blue</label>
+                  <label><input type="checkbox"> purple</label>
+                </div>
+              </div>
+            </div>
+            <div class="filter-apply-container">
+              <button class="filter-apply-button" onclick="applyFilters()">submit</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 照片預覽標題及目前日期與地點資訊，同一橫排 -->
+      <div class="preview-header">
+        <h1>Photo Preview</h1>
+        <p class="comment">After placing an order and making a purchase, you will receive high-definition, watermark-free photos.</p>
+        <p id="currentDateLocation" class="current-date-location">Please select a date and location</p>
+      </div>
+
+      <!-- 照片預覽區 -->
+      <div class="photo-preview-container">
+        <div class="preview-area">
+          <ul id="imageList"></ul>
+          <div id="pagination"></div>
+        </div>
+      </div>
+
+      <div id="loading">
+        <div class="spinner"></div>
+        <p>loading...</p>
+      </div>
+
+      <!-- 固定在右下角的訂單與購物車容器 -->
+      <div id="orderContainer">
+        <button id="submitOrderButton" onclick="goToConfirmationPage()">submit order</button>
+        <div id="cart" onclick="toggleCart()">
+          <span>cart (<span id="cartCount">0</span> item, total cost: $<span id="cartTotal">0.00</span></span>
+        </div>
+        <div id="cartItems"></div>
+      </div>
+    </div>
+
+    <!-- Modal for image enlargement -->
+    <div id="imageModal" style="display:none;">
+      <span id="modalClose">&times;</span>
+      <img id="modalImage" src="" alt="Enlarged Image">
+    </div>
+
+
+    <!-- 確認頁面 -->
+    <div id="confirmationPage" style="display:none;">
+      <h1>Confirm Order</h1>
+      <ul id="confirmationList"></ul>
+      <div id="totalPrice">Total cost: 0 USD</div>
+      
+      <!-- 新增免費額度設定區 -->
+      <div id="freeQuotaSection" style="margin-top:20px; padding:10px; border:1px solid #ccc; border-radius:5px;">
+        <p>Current free quota.: <span id="currentFreeQuota">0</span> photos</p>
+        <label for="freeQuotaUsed">Please select the number of free quota images to use (starting from the highest-priced photos):</label>
+        <input type="number" id="freeQuotaUsed" min="0" value="0" style="width:60px;">
+        <p id="discountInfo" style="color:green;"></p>
+      </div>
+      
+      <button onclick="cancelOrder()">Cancel and clear cart</button>
+      <button onclick="goBackToSelectionPage()">Continue selecting photos</button>
+      <!-- 确认提交按钮 -->
+      <button onclick="confirmSubmission()">Confirm</button>
+      <div id="orderSubmissionLoading" style="display:none;">
+        <div class="order-spinner"></div>
+        <p>Order being submitted, please wait…</p>
+      </div>
+    </div>
+    <?!= include("botbar"); ?>
+
+    <?!= include("page-js"); ?>
+    <?!= include("storage-js"); ?>
+    
+    <script>
+      // 定義一個用於跳轉到登入頁面的函數
+      function redirectToLogin() {
+        // 呼叫後端函數取得 base URL
+        let baseUrl = localStorage.getItem("baseUrl");
+        // 用戶點擊後，使用 window.top.location.href 進行跳轉
+        window.top.location.href = baseUrl + "?v=login";
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        // 檢查登入狀態
+        const userName = localStorage.getItem("userName");
+        const userEmail = localStorage.getItem("userEmail");
+        console.log('check')
+        if (!userName || !userEmail) {
+          console.log('not login')
+          // 用戶尚未登入，直接覆寫 body 內容
+          document.body.innerHTML = `
+            <div style="text-align: center; margin-top: 50px;">
+              <p>Not logged in, please log in first!</p>
+              <button id="loginRedirectButton" style="padding: 10px 20px; font-size: 16px;">Login Page</button>
+            </div>
+          `;
+          document.getElementById("loginRedirectButton")
+            .addEventListener("click", redirectToLogin);
+          // 直接 return，避免後續其他初始化執行
+          return;
+        }
+        
+        // 若已登入，繼續其他初始化…
+        document.getElementById("userName").value = userName;
+        document.getElementById("userEmail").value = userEmail;
+        document.getElementById("userInfo").style.display = "block";
+
+        // 檢查用戶是否已同意聲明
+        const disclaimerAgreed = localStorage.getItem("disclaimerAgreed");
+        if (!disclaimerAgreed) {
+          document.getElementById("disclaimerModal").style.display = "flex";
+        } else {
+          document.getElementById("disclaimerModal").style.display = "none";
+        }
+
+        // 為返回 preselection 頁面的按鈕添加事件
+        const backBtn = document.getElementById("backToPreselectionBtn");
+        if (backBtn) {
+          backBtn.addEventListener("click", function() {
+            let baseUrl = localStorage.getItem("baseUrl") || "";
+            window.top.location.href = baseUrl + "?v=preselection";
+          });
+        }
+      });
+    </script>
+  </body>
+</html>

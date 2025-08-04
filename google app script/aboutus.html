@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About Us - Peaksnap</title>
+    <?!= include("navbar-css"); ?>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f5f5f5;
+        margin: 0;
+        padding: 20px;
+      }
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+        background: #fff;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      }
+      h1 {
+        text-align: center;
+        color: #333;
+      }
+      .section {
+        margin-bottom: 30px;
+      }
+      .section-title {
+        font-size: 24px;
+        margin-bottom: 10px;
+        color: #007bff;
+      }
+      .section-content {
+        font-size: 16px;
+        line-height: 1.6;
+        color: #555;
+      }
+      .team {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        justify-content: center;
+      }
+      .team-member {
+        text-align: center;
+        width: 180px;
+      }
+      .team-member img {
+        width: 100%;
+        border-radius: 50%;
+        margin-bottom: 10px;
+      }
+      .team-member h3 {
+        font-size: 18px;
+        margin: 5px 0;
+        color: #333;
+      }
+      .team-member p {
+        font-size: 14px;
+        color: #777;
+      }
+      a {
+        color: #007bff;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+    </style>
+    <?!= include("botbar-css"); ?>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+    <div class="container">
+      <h1>About Us</h1>
+      
+      <div class="section">
+        <div class="section-title">Our Mission</div>
+        <div class="section-content">
+          <p>
+            At Peaksnap, our mission is to connect talented photographers with individuals who appreciate the art of photography. We strive to empower creativity and deliver stunning images that capture life's best moments.
+          </p>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">Our Story</div>
+        <div class="section-content">
+          <p>
+            Founded in 2020, Peaksnap began as a small community of photography enthusiasts and has since grown into a trusted platform for photographers and clients alike. Through continuous innovation and dedication to quality, we have built a vibrant network that celebrates visual artistry.
+          </p>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">Our Team</div>
+        <div class="team">
+          <div class="team-member">
+            <img src="https://via.placeholder.com/150" alt="John Doe">
+            <h3>John Doe</h3>
+            <p>Founder & CEO</p>
+          </div>
+          <div class="team-member">
+            <img src="https://via.placeholder.com/150" alt="Jane Smith">
+            <h3>Jane Smith</h3>
+            <p>Chief Photographer</p>
+          </div>
+          <div class="team-member">
+            <img src="https://via.placeholder.com/150" alt="Emily Johnson">
+            <h3>Emily Johnson</h3>
+            <p>Marketing Director</p>
+          </div>
+          <div class="team-member">
+            <img src="https://via.placeholder.com/150" alt="Michael Brown">
+            <h3>Michael Brown</h3>
+            <p>Tech Lead</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">Contact Us</div>
+        <div class="section-content">
+          <p>
+            If you have any questions or would like to learn more about Peaksnap, please feel free to <a href="mailto:info@peaksnap.com">contact us</a>. We’d love to hear from you!
+          </p>
+        </div>
+      </div>
+      
+    </div>
+    <?!= include("botbar"); ?>
+  </body>
+</html>

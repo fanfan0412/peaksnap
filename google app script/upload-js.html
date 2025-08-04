@@ -1,0 +1,223 @@
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  // 0. 檢查是否為攝影師，若不是則顯示返回首頁的提示與按鈕
+  var isPhotographer = localStorage.getItem("isPhotographer");
+  if (isPhotographer !== "true") {
+    let baseUrl = localStorage.getItem("baseUrl") || "";
+    // 清空頁面並顯示提示文字及按鈕
+    document.body.innerHTML = `
+      <div style="text-align:center; margin-top:50px;">
+        <p>You are not a photographer. Please click the button below to return to the homepage.</p>
+        <button id="redirectHomeButton" style="padding:10px 20px; font-size:16px; cursor:pointer;">homepage</button>
+      </div>
+    `;
+    document.getElementById("redirectHomeButton").addEventListener("click", function() {
+      window.top.location.href = baseUrl + "?v=home";
+    });
+    return;
+  }
+  
+  // 1. 更新攝影師公開名稱
+  var photographerPublicName = localStorage.getItem("photographerPublicName") || "Photographer";
+  document.getElementById("welcomeHeader").textContent = "Welcome " + photographerPublicName;
+  
+  // 2. 渲染上傳記錄表格
+  renderUploadTable();
+});
+
+// 3. 渲染上傳記錄表格
+function renderUploadTable() {
+  var uploadFolderData = localStorage.getItem("photographerUploadFolder");
+  var tbody = document.querySelector("#uploadTable tbody");
+  if (!uploadFolderData) {
+    tbody.innerHTML = "<tr><td colspan='3' style='text-align:center;'>No upload folder record</td></tr>";
+    return;
+  }
+  
+  var folderDict = {};
+  try {
+    folderDict = JSON.parse(uploadFolderData);
+  } catch (e) {
+    console.error("Failed to parse upload folder data:", e);
+    tbody.innerHTML = "<tr><td colspan='3' style='text-align:center;'>Data error.</td></tr>";
+    return;
+  }
+  
+  var rowsData = [];
+  for (var key in folderDict) {
+    if (folderDict.hasOwnProperty(key)) {
+      // key 格式："YYYY.MM.DD_地點"
+      var parts = key.split("_");
+      if (parts.length < 2) continue;
+      var datePart = parts[0];
+      var locationPart = parts.slice(1).join("_");
+      var link = folderDict[key];
+      rowsData.push({ location: locationPart, date: datePart, link: link });
+    }
+  }
+  
+  // 初始排序：先依照地點正序，再依日期由近到遠（日期轉 Date 物件比較）
+  rowsData.sort(function(a, b) {
+    if (a.location < b.location) return -1;
+    if (a.location > b.location) return 1;
+    var dateA = new Date(a.date.replace(/\./g, "-"));
+    var dateB = new Date(b.date.replace(/\./g, "-"));
+    return dateB - dateA;
+  });
+  
+  // 渲染表格
+  tbody.innerHTML = "";
+  rowsData.forEach(function(item) {
+    var tr = document.createElement("tr");
+    var tdLocation = document.createElement("td");
+    tdLocation.textContent = item.location;
+    var tdDate = document.createElement("td");
+    tdDate.textContent = item.date;
+    var tdLink = document.createElement("td");
+    var a = document.createElement("a");
+    a.href = "https://drive.google.com/drive/folders/" + item.link;
+    a.textContent = "goto upload folder site";
+    a.target = "_blank";
+    a.className = "folder-link";
+    tdLink.appendChild(a);
+    tr.appendChild(tdLocation);
+    tr.appendChild(tdDate);
+    tr.appendChild(tdLink);
+    tbody.appendChild(tr);
+  });
+  
+  // 6. 為表格標題增加排序功能
+  var sortState = { column: null, order: "asc" };
+  document.querySelectorAll("#uploadTable th").forEach(function(th) {
+    th.addEventListener("click", function() {
+      var column = th.getAttribute("data-column");
+      if (sortState.column === column) {
+        sortState.order = (sortState.order === "asc") ? "desc" : "asc";
+      } else {
+        sortState.column = column;
+        sortState.order = (column === "date") ? "desc" : "asc";
+      }
+      
+      rowsData.sort(function(a, b) {
+        if (column === "location") {
+          if (a.location < b.location) return (sortState.order === "asc") ? -1 : 1;
+          if (a.location > b.location) return (sortState.order === "asc") ? 1 : -1;
+          return 0;
+        } else if (column === "date") {
+          var dateA = new Date(a.date.replace(/\./g, "-"));
+          var dateB = new Date(b.date.replace(/\./g, "-"));
+          if (dateA < dateB) return (sortState.order === "asc") ? -1 : 1;
+          if (dateA > dateB) return (sortState.order === "asc") ? 1 : -1;
+          return 0;
+        } else if (column === "link") {
+          if (a.link < b.link) return (sortState.order === "asc") ? -1 : 1;
+          if (a.link > b.link) return (sortState.order === "asc") ? 1 : -1;
+          return 0;
+        }
+      });
+      renderUploadTableFromData(rowsData);
+    });
+  });
+}
+  
+// 單獨渲染表格資料的函數
+function renderUploadTableFromData(data) {
+  var tbody = document.querySelector("#uploadTable tbody");
+  tbody.innerHTML = "";
+  data.forEach(function(item) {
+    var tr = document.createElement("tr");
+    var tdLocation = document.createElement("td");
+    tdLocation.textContent = item.location;
+    var tdDate = document.createElement("td");
+    tdDate.textContent = item.date;
+    var tdLink = document.createElement("td");
+    var a = document.createElement("a");
+    a.href = "https://drive.google.com/drive/folders/" + item.link;
+    a.textContent = "goto upload folder site";
+    a.target = "_blank";
+    a.className = "folder-link";
+    tdLink.appendChild(a);
+    tr.appendChild(tdLocation);
+    tr.appendChild(tdDate);
+    tr.appendChild(tdLink);
+    tbody.appendChild(tr);
+  });
+}
+  
+// 7. 當攝影師呼叫「取得上傳資料夾」時
+function getUploadFolder() {
+  // 取得日期與地點輸入值
+  var dateInput = document.getElementById("uploadDate").value.trim();
+  var location = document.getElementById("uploadLocation").value.trim();
+  var uploadResult = document.getElementById("uploadResult");
+  if (!dateInput || !location) {
+    uploadResult.textContent = "Please fill in the date and location.";
+    uploadResult.style.color = "red";
+    return;
+  }
+  
+  // 將日期從 YYYY-MM-DD 轉換成 YYYY.MM.DD 格式
+  var formattedDate = dateInput.replace(/-/g, '.');
+  
+  var photographerPublicName = localStorage.getItem("photographerPublicName");
+  var photographerEmail = localStorage.getItem("userEmail");
+  if (!photographerPublicName || !photographerEmail) {
+    uploadResult.textContent = "No photographer information available. Please log in again.";
+    uploadResult.style.color = "red";
+    return;
+  }
+  
+  // 先檢查 localStorage 中是否已有該日期與地點的資料夾記錄
+  var uploadFolderData = localStorage.getItem("photographerUploadFolder");
+  var folderDict = {};
+  if (uploadFolderData) {
+    try {
+      folderDict = JSON.parse(uploadFolderData);
+    } catch(e) {
+      console.error("Failed to parse upload folder data: ", e);
+      folderDict = {};
+    }
+  }
+  // 用轉換後的 formattedDate 作為 key
+  var key = formattedDate + "_" + location;
+  if (folderDict[key]) {
+    // 若本地已有該記錄，直接顯示連結並刷新表格
+    var folderId = folderDict[key];
+    var folderUrl = "https://drive.google.com/drive/folders/" + folderId;
+    uploadResult.innerHTML = "Upload folder obtained: <a href='" + folderUrl + "' target='_blank'>" + folderUrl + "</a>";
+    renderUploadTable();
+    return;
+  }
+  
+  // 顯示 loading 動畫
+  uploadResult.innerHTML = "<div class='spinner'></div><p>loading...</p>";
+  uploadResult.style.color = ""; // 清除可能的錯誤文字顏色
+  
+  google.script.run.withSuccessHandler(function(result) {
+    if (result.success) {
+      uploadResult.innerHTML = "Upload folder obtained: <a href='" + result.folderUrl + "' target='_blank'>" + result.folderUrl + "</a>";
+      
+      // 更新 localStorage 中的上傳資料夾記錄
+      var uploadFolderData = localStorage.getItem("photographerUploadFolder");
+      var folderDict = {};
+      if (uploadFolderData) {
+        try {
+          folderDict = JSON.parse(uploadFolderData);
+        } catch(e) {
+          folderDict = {};
+        }
+      }
+      var key = formattedDate + "_" + location;
+      folderDict[key] = result.folderId;
+      localStorage.setItem("photographerUploadFolder", JSON.stringify(folderDict));
+      
+      // 自動刷新上傳記錄表格
+      renderUploadTable();
+    } else {
+      uploadResult.textContent = result.message;
+      uploadResult.style.color = "red";
+    }
+  }).getPhotographerUploadFolder(formattedDate, location, photographerPublicName, photographerEmail);
+}
+
+</script>

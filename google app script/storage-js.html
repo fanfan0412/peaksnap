@@ -1,0 +1,21 @@
+<script>
+function saveStateToLocalStorage() {
+  localStorage.setItem("selectedImages", JSON.stringify(selectedImages));
+  localStorage.setItem("filter", JSON.stringify(filter));
+  localStorage.setItem("pageCache", JSON.stringify(pageCache));
+  localStorage.setItem("imageCache", JSON.stringify(imageCache));
+  localStorage.setItem("currentPage", currentPage);
+  localStorage.setItem("imagesPerPage", imagesPerPage);
+}
+
+function loadStateFromLocalStorage() {
+  selectedImages = JSON.parse(localStorage.getItem("selectedImages")) || {};
+  dateInput = localStorage.getItem('dateInput') || '';
+  locationSelect = localStorage.getItem('locationSelect') || '';
+  pageCache = JSON.parse(localStorage.getItem("pageCache")) || {};
+  imageCache = JSON.parse(localStorage.getItem("imageCache")) || {};
+  currentPage = parseInt(localStorage.getItem("currentPage"), 10) || 1;
+  imagesPerPage = parseInt(localStorage.getItem("imagesPerPage"), 10) || 50;
+}
+window.addEventListener("beforeunload", saveStateToLocalStorage);
+</script>

@@ -1,0 +1,189 @@
+<nav class="navbar">
+  <div class="logo-container">
+    <img src="https://theprojectbucket.s3.ap-southeast-2.amazonaws.com/Peaksnap%E5%AE%9A%E7%A8%BF-02-%E5%8E%BB%E8%83%8C.png" alt="公司圖標" class="logo">
+    <span class="company-name">Peaksnap</span>
+  </div>
+
+  <div class="nav-buttons-left">
+    <a id="homeButton" class="nav-button">Home</a>
+    <a id="selectionButton" class="nav-button">Photos</a>
+    <a id="FAQButton" class="nav-button">FAQ</a>
+  </div>
+
+  <div class="nav-buttons-right">
+    <!-- 尚未登入時顯示 Login 按鈕 -->
+    <a id="loginButton" class="nav-button" href="#">Login</a>
+    
+    <!-- 登入後顯示使用者下拉選單 -->
+    <div id="userDropdown" class="dropdown" style="display: none;">
+      <button class="nav-button dropdown-toggle" id="userButton">User</button>
+      <div class="dropdown-menu" id="dropdownMenu">
+          <a class="dropdown-item" href="#" id="profileButton">Profile</a>
+          <a class="dropdown-item" href="#" id="orderHistoryButton">order list</a>
+          <a class="dropdown-item" href="#" id="logoutButton">Logout</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // 先從 localStorage 讀取 baseUrl
+  let baseUrl = localStorage.getItem("baseUrl");
+
+  // 如果不存在則向後端請求
+  if (!baseUrl) {
+    google.script.run.withSuccessHandler(function(response){
+      baseUrl = response; // 假設後端回傳的是 baseUrl 的字串
+      // 將 baseUrl 存入 localStorage
+      localStorage.setItem("baseUrl", fixBaseUrl(baseUrl));
+      // 使用取得的 baseUrl 初始化導航欄
+      initializeNavLinks(fixBaseUrl(baseUrl));
+      
+    }).getScriptURL();  // 後端函數 getScriptURL() 用來獲取 baseUrl
+  } else {
+    // 若已存在，直接使用
+    localStorage.setItem("baseUrl", fixBaseUrl(baseUrl));
+    
+  }
+  if (baseUrl.includes("<?= baseUrl ?>")) {
+    console.error("baseUrl 未正確替換，檢查模板設置。");
+    return;
+  }
+  
+  // 每次載入時檢查 isPhotographer 狀態是否為 pending
+  var isPhotographer = localStorage.getItem("isPhotographer");
+  // 假設用戶名稱與 email 也存於 localStorage 中
+  var userName = localStorage.getItem("userName");
+  var userEmail = localStorage.getItem("userEmail");
+  if (isPhotographer === "pending" && userName && userEmail) {
+    // 呼叫後端確認該用戶是否已在攝影師資料表中
+    google.script.run.withSuccessHandler(function(result) {
+      // 若後端回傳 true，更新狀態為 true；否則維持 pending 或設定為 false
+      if (result === true) {
+        localStorage.setItem("isPhotographer", "true");
+      } else {
+        // 也可以在這裡顯示提示訊息，例如 "Your photographer application is still pending."
+        localStorage.setItem("isPhotographer", "pending");
+      }
+    }).checkPhotographerStatus(userName, userEmail);
+  }
+  initializeNavLinks(fixBaseUrl(baseUrl));
+});
+
+
+// 檢查並修正 baseUrl，如果沒有包含 "/a/"，則在 "https://script.google.com/" 和 "macros" 之間插入 "/a/*/"
+function fixBaseUrl(url) {
+  if (!url.includes("/a/")) {
+    // 例如：將 "https://script.google.com/" 替換為 "https://script.google.com/a/*/"
+    return url.replace("https://script.google.com/", "https://script.google.com/a/*/");
+  }
+  return url;
+}
+
+function initializeNavLinks(baseUrl){
+  // 設定各導航按鈕的連結
+  document.getElementById('homeButton').href = baseUrl + `?v=home`;
+  document.getElementById('selectionButton').href = baseUrl + `?v=preselection`;
+  document.getElementById('loginButton').href = baseUrl + `?v=login`;
+  document.getElementById('FAQButton').href = baseUrl + `?v=FAQ`;
+
+  const loginButton   = document.getElementById('loginButton');
+  const userDropdown  = document.getElementById('userDropdown');
+  const userButton    = document.getElementById('userButton');
+  const dropdownMenu  = document.getElementById('dropdownMenu');
+  const logoutButton  = document.getElementById('logoutButton');
+  const orderHistoryButton = document.getElementById('orderHistoryButton');
+  const profileButton = document.getElementById('profileButton');
+  const userName = localStorage.getItem('userName'); // 從 localStorage 獲取用戶名稱
+  
+  // 如果有 userName 表示使用者已登入，則隱藏 Login 按鈕並顯示下拉選單
+  if (userName) {
+    loginButton.style.display = "none";
+    userDropdown.style.display = "inline-block";
+    userButton.textContent = userName;
+  }
+  
+  // 若登入的用戶為攝影師，則在下拉選單中新增 "Upload" 選項
+  const isPhotographer = localStorage.getItem("isPhotographer");
+  if (isPhotographer === "true") {
+    // 檢查下拉選單中是否已存在 Upload 項
+    if (!document.getElementById("uploadButton")) {
+      var uploadLink = document.createElement("a");
+      uploadLink.id = "uploadButton";
+      uploadLink.className = "dropdown-item";
+      uploadLink.href = baseUrl + "?v=upload";
+      uploadLink.textContent = "Upload";
+      // 你可以根據需求選擇插入位置，這裡假設放在 Profile 之前
+      // 若 dropdownMenu 內已有其他項，則使用 insertBefore
+      if (dropdownMenu.firstChild) {
+        dropdownMenu.insertBefore(uploadLink, dropdownMenu.firstChild);
+      } else {
+        dropdownMenu.appendChild(uploadLink);
+      }
+    }
+  }
+
+  // Profile 按鈕：點擊後跳轉到個人資料頁面
+  profileButton.addEventListener("click", function(e) {
+    e.preventDefault();
+    window.top.location.href = baseUrl + "?v=profile";
+  });
+
+  // 為訂單紀錄按鈕設定點擊事件，跳轉到訂單紀錄頁面
+  orderHistoryButton.addEventListener("click", function(e) {
+    e.preventDefault();
+    // 你可以讓使用者跳轉到一個新的頁面，這裡假設訂單紀錄頁面的參數為 ?v=orderHistory
+    window.top.location.href = baseUrl + "?v=orderHistory";
+  });
+
+  // 點擊使用者名稱按鈕時切換下拉選單顯示狀態
+  userButton.addEventListener('click', function(e) {
+    e.preventDefault();
+    dropdownMenu.style.display = (dropdownMenu.style.display === "block") ? "none" : "block";
+  });
+
+  // 當點擊頁面其他區域時，隱藏下拉選單
+  document.addEventListener('click', function(event) {
+    if (!userDropdown.contains(event.target)) {
+      dropdownMenu.style.display = "none";
+    }
+  });
+
+  // 設置登出邏輯
+  logoutButton.addEventListener("click", function (e) {
+    e.preventDefault(); // 阻止預設連結行為
+
+    const confirmLogout = confirm("Confirm logout？");
+    if (confirmLogout) {
+      // 從 localStorage 讀取 selectedImages 資料（若不存在則傳空物件字串）
+      var selectedImagesData = localStorage.getItem("selectedImages") || "{}";
+      var username = localStorage.getItem("userName");
+      
+      console.log('start save');
+
+      google.script.run.withSuccessHandler(function() {
+        console.log('saved');
+        // 更新成功後清除 localStorage 的所有相關資料
+        let baseUrl = localStorage.getItem("baseUrl");
+        localStorage.clear();
+        localStorage.setItem("baseUrl", baseUrl);
+        // 跳轉到首頁
+        try{
+          window.top.location.href = baseUrl + "?v=home";
+        } catch(e) {
+          document.documentElement.innerHTML = 
+            "<div style='text-align: center; margin-top: 20%; font-family: Arial, sans-serif;'>" +
+              "<p>You have been logged out. Please click the button below to return to the homepage.</p>" +
+              "<button onclick=\"window.top.location.href='" + baseUrl + "?v=home'\" style='padding: 10px 20px; font-size: 16px;'>Go to Homepage.</button>" +
+            "</div>";
+        }
+      }).updateUserCart(username, selectedImagesData);
+    } else {
+      console.log("User canceled the logout action.");
+    }
+  });
+}
+</script>
+

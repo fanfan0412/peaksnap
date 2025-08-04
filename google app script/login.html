@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <title>登入頁面</title>
+    <?!= include("page-css"); ?>
+    <?!= include("navbar-css"); ?>
+    <?!= include("botbar-css"); ?>
+    <!-- 載入 Google reCAPTCHA API -->
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    <style>
+      /* 背景與字型設定 */
+      body {
+        background: #f0f2f5;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        padding-top: 60px; /* 預留導覽欄高度 */
+        padding-bottom: 60px; /* 預留底部欄高度，避免內容被遮擋 */
+      }
+      
+      /* 頁面最上方倒數提示區 */
+      #topCountdown {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        background: #007bff;
+        color: #fff;
+        text-align: center;
+        padding: 10px 0;
+        z-index: 2000;
+        font-size: 18px;
+      }
+      
+      /* 登入容器 */
+      .login-container {
+        max-width: 400px;
+        margin: 100px auto;
+        padding: 30px 40px;
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      }
+      
+      .login-container h2 {
+        text-align: center;
+        color: #333;
+        margin-bottom: 20px;
+      }
+      
+      /* 表單樣式 */
+      form {
+        display: flex;
+        flex-direction: column;
+      }
+      
+      label {
+        margin: 10px 0 5px;
+        color: #555;
+      }
+      
+      input[type="text"],
+      input[type="email"] {
+        padding: 10px;
+        font-size: 16px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        transition: border-color 0.3s;
+      }
+      
+      input[type="text"]:focus,
+      input[type="email"]:focus {
+        border-color: #007bff;
+        outline: none;
+      }
+      
+      /* reCAPTCHA 小工具 */
+      .g-recaptcha {
+        margin: 20px auto;
+      }
+      
+      /* 按鈕樣式 */
+      button {
+        margin-top: 20px;
+        padding: 10px;
+        font-size: 16px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+      
+      /* 登入按鈕 */
+      button[onclick="login()"] {
+        background: #007bff;
+        color: #fff;
+      }
+      
+      button[onclick="login()"]:hover {
+        background: #0056b3;
+      }
+      
+      /* 註冊按鈕 */
+      button[onclick="redirectToRegister()"] {
+        background: #28a745;
+        color: #fff;
+      }
+      
+      button[onclick="redirectToRegister()"]:hover {
+        background: #1e7e34;
+      }
+      
+      /* 提示訊息 */
+      #loginResult {
+        text-align: center;
+        margin-top: 15px;
+        font-size: 16px;
+      }
+
+      .spinner {
+        border: 4px solid #f3f3f3; /* 灰色背景 */
+        border-top: 4px solid #007bff; /* 藍色旋轉部分 */
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin: 20px auto;
+      }
+
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body>
+    <?!= include("navbar"); ?>
+
+    <!-- 倒數提示區，預設隱藏 -->
+    <div id="topCountdown" style="display: none;"></div>
+
+    <div class="login-container">
+      <h2>IAM user sign in</h2>
+      <form id="loginForm">
+        <label for="userName">IAM username：</label>
+        <input type="text" id="userName" placeholder="Please enter your username" required>
+        <label for="userEmail">Email：</label>
+        <input type="email" id="userEmail" placeholder="Please enter your email" required>
+        <!-- 新增 reCAPTCHA 小工具 -->
+        <div class="g-recaptcha" data-sitekey="6LeH_NIqAAAAAONhmrsFPlf_dcbU5l-ydsgJ5Jrg"></div>
+        <!-- 登入與註冊按鈕 -->
+        <button type="button" onclick="login()">Login</button>
+        <button type="button" onclick="redirectToRegister()">Register</button>
+      </form>
+      <p id="loginResult"></p>
+    </div>
+    <?!= include("botbar"); ?>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", function(){
+        var buyerName = localStorage.getItem("userName") || "";
+        if (buyerName) {
+          let baseUrl = localStorage.getItem("baseUrl");
+          document.documentElement.innerHTML = 
+            "<div style='text-align: center; margin-top: 20%; font-family: Arial, sans-serif;'>" +
+              "<p>您已登陸，請點擊下方按鈕前往首頁。</p>" +
+              "<button onclick=\"window.top.location.href='" + baseUrl + "?v=home'\" style='padding: 10px 20px; font-size: 16px;'>前往首頁</button>" +
+            "</div>";
+          return;
+        }
+      });
+      // 點擊「註冊」按鈕後跳轉至註冊頁面
+      function redirectToRegister() {
+        let baseUrl = localStorage.getItem("baseUrl") || "";
+        window.top.location.href = baseUrl + "?v=register";
+      }
+
+      function login() {
+        let baseUrl = localStorage.getItem("baseUrl") || "";
+        const userName = document.getElementById("userName").value.trim();
+        const userEmail = document.getElementById("userEmail").value.trim();
+        const loginResult = document.getElementById("loginResult");
+        const recaptchaResponse = grecaptcha.getResponse();
+
+        if (!userName || !userEmail) {
+          loginResult.textContent = "Please enter a valid name and email";
+          loginResult.style.color = "red";
+          return;
+        }
+        if (!recaptchaResponse) {
+          loginResult.textContent = "Please complete the robot verification";
+          loginResult.style.color = "red";
+          return;
+        }
+
+        // 顯示 loading 動畫
+        loginResult.innerHTML = '<div class="spinner"></div>';
+
+        google.script.run
+          .withSuccessHandler(function(result) {
+            loginResult.innerHTML = "";
+            if (result.success) {
+              // 儲存用戶資訊
+              localStorage.setItem("userName", userName);
+              localStorage.setItem("userEmail", userEmail);
+              localStorage.setItem("selectedImages", result.selectedImages);
+              localStorage.setItem("inviteCode", result.inviteCode);  // 儲存邀請碼
+              localStorage.setItem("freeQuota", result.freeQuota);
+              
+              if (result.isPhotographer) {
+                localStorage.setItem("isPhotographer", "true");
+                localStorage.setItem("photographerPublicName", result.photographerPublicName);
+                localStorage.setItem("photographerUploadFolder", result.photographerUploadFolder);
+              } else {
+                localStorage.setItem("isPhotographer", "false");
+              }
+              
+              // 儲存訂單
+              localStorage.setItem("historyOrders", JSON.stringify(result.historyOrders));
+              try{
+                window.top.location.href = baseUrl + "?v=home";
+              } catch(e){
+                // 立即啟動導向，同時在頁面最上方產生倒數條與按鈕
+                startTopCountdown();
+              }
+            } else {
+              loginResult.textContent = result.message;
+              loginResult.style.color = "red";
+              grecaptcha.reset();
+            }
+          })
+          .withFailureHandler(function(error) {
+            loginResult.innerHTML = "";
+            loginResult.textContent = "Server error, please try again later";
+            loginResult.style.color = "red";
+            console.error(error);
+            grecaptcha.reset();
+          })
+          .loginUser(userName, userEmail, recaptchaResponse);
+      }
+      
+      // 產生頁面最上方的倒數提示區，倒數結束後跳轉首頁
+      function startTopCountdown() {
+        const secondsTotal = 5; // 總共倒數秒數
+        let secondsLeft = secondsTotal;
+        const baseUrl = localStorage.getItem("baseUrl") || "";
+        const topCountdown = document.getElementById("topCountdown");
+        topCountdown.style.display = "block"; // 顯示倒數提示區
+
+        // 建立手動跳轉的按鈕
+        const manualBtn = document.createElement("button");
+        manualBtn.textContent = "Homepage";
+        manualBtn.style.marginLeft = "10px";
+        manualBtn.style.padding = "5px 10px";
+        manualBtn.style.fontSize = "16px";
+        manualBtn.addEventListener("click", function() {
+          window.top.location.href = baseUrl + "?v=home";
+        });
+
+        // 更新倒數顯示的函數
+        function updateCountdownText() {
+          // 使用模板字串更新倒數文字
+          topCountdown.innerHTML = `Automatic redirection in ${secondsLeft} seconds...`;
+          topCountdown.appendChild(manualBtn);
+        }
+
+        updateCountdownText(); // 初始顯示
+
+        // 每秒更新倒數
+        const countdownInterval = setInterval(() => {
+          secondsLeft--;
+          updateCountdownText();
+          if (secondsLeft <= 0) {
+            clearInterval(countdownInterval);
+            window.top.location.href = baseUrl + "?v=home";
+          }
+        }, 1000);
+      }
+
+    </script>
+  </body>
+</html>
